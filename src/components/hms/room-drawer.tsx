@@ -23,6 +23,7 @@ import { cn } from "@/lib/utils";
 import { QueueGuestDialog, SendRequestDialog } from "./desktop-dialogs";
 import { HeritageNotice } from "./room-components";
 import { RoomDrawerHeader } from "./room-drawer-header";
+import { GuestLikes, MinibarBox, RoomSignals } from "./smart-panels";
 
 export function RoomDrawer({ number, onClose }: { number: string | null; onClose: () => void }) {
   return (
@@ -68,7 +69,13 @@ function RoomDrawerBody({ number }: { number: string }) {
         </div>
       </div>
 
+      <RoomSignals s={s} room={room} />
+
       <AiCheck inspection={inspection} photoBy={inspection?.photoBy ? staffName(s, inspection.photoBy) : ""} hk={hkLabel[room.hk]} />
+
+      <GuestLikes s={s} room={room} />
+
+      <MinibarBox s={s} room={room} canPost={isFrontDesk} />
 
       {lite ? null : <HeritageNotice room={room} compact />}
 
