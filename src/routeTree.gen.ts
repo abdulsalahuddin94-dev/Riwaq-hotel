@@ -22,13 +22,10 @@ import { Route as AppTeamRouteImport } from './routes/app/team'
 import { Route as AppUsersRouteImport } from './routes/app/users'
 import { Route as AppWorkOrdersRouteImport } from './routes/app/work-orders'
 import { Route as MAlertsRouteImport } from './routes/m/alerts'
-import { Route as MFloorRouteImport } from './routes/m/floor'
-import { Route as MInspectionsRouteImport } from './routes/m/inspections'
 import { Route as MLoginRouteImport } from './routes/m/login'
 import { Route as MMeRouteImport } from './routes/m/me'
 import { Route as MRoomsRouteImport } from './routes/m/rooms'
 import { Route as MWorkOrdersRouteImport } from './routes/m/work-orders'
-import { Route as MInspectionsRoomIdRouteImport } from './routes/m/inspections_.$roomId'
 import { Route as MRoomsRoomIdRouteImport } from './routes/m/rooms_.$roomId'
 import { Route as MWorkOrdersWoIdRouteImport } from './routes/m/work-orders_.$woId'
 import { Route as MRoomsRoomIdChecklistRouteImport } from './routes/m/rooms_.$roomId_.checklist'
@@ -98,16 +95,6 @@ const MAlertsRoute = MAlertsRouteImport.update({
   path: '/m/alerts',
   getParentRoute: () => rootRouteImport,
 } as any)
-const MFloorRoute = MFloorRouteImport.update({
-  id: '/m/floor',
-  path: '/m/floor',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const MInspectionsRoute = MInspectionsRouteImport.update({
-  id: '/m/inspections',
-  path: '/m/inspections',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const MLoginRoute = MLoginRouteImport.update({
   id: '/m/login',
   path: '/m/login',
@@ -126,11 +113,6 @@ const MRoomsRoute = MRoomsRouteImport.update({
 const MWorkOrdersRoute = MWorkOrdersRouteImport.update({
   id: '/m/work-orders',
   path: '/m/work-orders',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const MInspectionsRoomIdRoute = MInspectionsRoomIdRouteImport.update({
-  id: '/m/inspections_/$roomId',
-  path: '/m/inspections/$roomId',
   getParentRoute: () => rootRouteImport,
 } as any)
 const MRoomsRoomIdRoute = MRoomsRoomIdRouteImport.update({
@@ -163,13 +145,10 @@ export interface FileRoutesByFullPath {
   '/app/users': typeof AppUsersRoute
   '/app/work-orders': typeof AppWorkOrdersRoute
   '/m/alerts': typeof MAlertsRoute
-  '/m/floor': typeof MFloorRoute
-  '/m/inspections': typeof MInspectionsRoute
   '/m/login': typeof MLoginRoute
   '/m/me': typeof MMeRoute
   '/m/rooms': typeof MRoomsRoute
   '/m/work-orders': typeof MWorkOrdersRoute
-  '/m/inspections/$roomId': typeof MInspectionsRoomIdRoute
   '/m/rooms/$roomId': typeof MRoomsRoomIdRoute
   '/m/work-orders/$woId': typeof MWorkOrdersWoIdRoute
   '/m/rooms/$roomId/checklist': typeof MRoomsRoomIdChecklistRoute
@@ -188,13 +167,10 @@ export interface FileRoutesByTo {
   '/app/users': typeof AppUsersRoute
   '/app/work-orders': typeof AppWorkOrdersRoute
   '/m/alerts': typeof MAlertsRoute
-  '/m/floor': typeof MFloorRoute
-  '/m/inspections': typeof MInspectionsRoute
   '/m/login': typeof MLoginRoute
   '/m/me': typeof MMeRoute
   '/m/rooms': typeof MRoomsRoute
   '/m/work-orders': typeof MWorkOrdersRoute
-  '/m/inspections/$roomId': typeof MInspectionsRoomIdRoute
   '/m/rooms/$roomId': typeof MRoomsRoomIdRoute
   '/m/work-orders/$woId': typeof MWorkOrdersWoIdRoute
   '/m/rooms/$roomId/checklist': typeof MRoomsRoomIdChecklistRoute
@@ -214,13 +190,10 @@ export interface FileRoutesById {
   '/app/users': typeof AppUsersRoute
   '/app/work-orders': typeof AppWorkOrdersRoute
   '/m/alerts': typeof MAlertsRoute
-  '/m/floor': typeof MFloorRoute
-  '/m/inspections': typeof MInspectionsRoute
   '/m/login': typeof MLoginRoute
   '/m/me': typeof MMeRoute
   '/m/rooms': typeof MRoomsRoute
   '/m/work-orders': typeof MWorkOrdersRoute
-  '/m/inspections_/$roomId': typeof MInspectionsRoomIdRoute
   '/m/rooms_/$roomId': typeof MRoomsRoomIdRoute
   '/m/work-orders_/$woId': typeof MWorkOrdersWoIdRoute
   '/m/rooms_/$roomId_/checklist': typeof MRoomsRoomIdChecklistRoute
@@ -241,13 +214,10 @@ export interface FileRouteTypes {
     | '/app/users'
     | '/app/work-orders'
     | '/m/alerts'
-    | '/m/floor'
-    | '/m/inspections'
     | '/m/login'
     | '/m/me'
     | '/m/rooms'
     | '/m/work-orders'
-    | '/m/inspections/$roomId'
     | '/m/rooms/$roomId'
     | '/m/work-orders/$woId'
     | '/m/rooms/$roomId/checklist'
@@ -266,13 +236,10 @@ export interface FileRouteTypes {
     | '/app/users'
     | '/app/work-orders'
     | '/m/alerts'
-    | '/m/floor'
-    | '/m/inspections'
     | '/m/login'
     | '/m/me'
     | '/m/rooms'
     | '/m/work-orders'
-    | '/m/inspections/$roomId'
     | '/m/rooms/$roomId'
     | '/m/work-orders/$woId'
     | '/m/rooms/$roomId/checklist'
@@ -291,13 +258,10 @@ export interface FileRouteTypes {
     | '/app/users'
     | '/app/work-orders'
     | '/m/alerts'
-    | '/m/floor'
-    | '/m/inspections'
     | '/m/login'
     | '/m/me'
     | '/m/rooms'
     | '/m/work-orders'
-    | '/m/inspections_/$roomId'
     | '/m/rooms_/$roomId'
     | '/m/work-orders_/$woId'
     | '/m/rooms_/$roomId_/checklist'
@@ -317,13 +281,10 @@ export interface RootRouteChildren {
   AppUsersRoute: typeof AppUsersRoute
   AppWorkOrdersRoute: typeof AppWorkOrdersRoute
   MAlertsRoute: typeof MAlertsRoute
-  MFloorRoute: typeof MFloorRoute
-  MInspectionsRoute: typeof MInspectionsRoute
   MLoginRoute: typeof MLoginRoute
   MMeRoute: typeof MMeRoute
   MRoomsRoute: typeof MRoomsRoute
   MWorkOrdersRoute: typeof MWorkOrdersRoute
-  MInspectionsRoomIdRoute: typeof MInspectionsRoomIdRoute
   MRoomsRoomIdRoute: typeof MRoomsRoomIdRoute
   MWorkOrdersWoIdRoute: typeof MWorkOrdersWoIdRoute
   MRoomsRoomIdChecklistRoute: typeof MRoomsRoomIdChecklistRoute
@@ -422,20 +383,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof MAlertsRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/m/floor': {
-      id: '/m/floor'
-      path: '/m/floor'
-      fullPath: '/m/floor'
-      preLoaderRoute: typeof MFloorRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/m/inspections': {
-      id: '/m/inspections'
-      path: '/m/inspections'
-      fullPath: '/m/inspections'
-      preLoaderRoute: typeof MInspectionsRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/m/login': {
       id: '/m/login'
       path: '/m/login'
@@ -462,13 +409,6 @@ declare module '@tanstack/react-router' {
       path: '/m/work-orders'
       fullPath: '/m/work-orders'
       preLoaderRoute: typeof MWorkOrdersRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/m/inspections_/$roomId': {
-      id: '/m/inspections_/$roomId'
-      path: '/m/inspections/$roomId'
-      fullPath: '/m/inspections/$roomId'
-      preLoaderRoute: typeof MInspectionsRoomIdRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/m/rooms_/$roomId': {
@@ -509,13 +449,10 @@ const rootRouteChildren: RootRouteChildren = {
   AppUsersRoute: AppUsersRoute,
   AppWorkOrdersRoute: AppWorkOrdersRoute,
   MAlertsRoute: MAlertsRoute,
-  MFloorRoute: MFloorRoute,
-  MInspectionsRoute: MInspectionsRoute,
   MLoginRoute: MLoginRoute,
   MMeRoute: MMeRoute,
   MRoomsRoute: MRoomsRoute,
   MWorkOrdersRoute: MWorkOrdersRoute,
-  MInspectionsRoomIdRoute: MInspectionsRoomIdRoute,
   MRoomsRoomIdRoute: MRoomsRoomIdRoute,
   MWorkOrdersWoIdRoute: MWorkOrdersWoIdRoute,
   MRoomsRoomIdChecklistRoute: MRoomsRoomIdChecklistRoute,

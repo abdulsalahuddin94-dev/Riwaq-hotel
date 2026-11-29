@@ -30,6 +30,7 @@ import {
   hms,
   isReady,
   lastInspection,
+  requestRecipient,
   roomCredits,
   staffName,
   useHms,
@@ -37,7 +38,7 @@ import {
 import { cn } from "@/lib/utils";
 import { StatusChip } from "./status";
 
-/* ───────────── Guest request → floor supervisor ───────────── */
+/* ───────────── Guest request → housekeeping ───────────── */
 
 const REQUEST_TYPES: GuestRequestType[] = ["towels", "amenities", "housekeeping", "late_checkout", "other"];
 
@@ -49,7 +50,7 @@ export function SendRequestDialog({ open, onOpenChange, defaultRoom }: { open: b
   const [note, setNote] = useState("");
   const [urgent, setUrgent] = useState(false);
   const selected = room || defaultRoom || rooms.find((r) => r.occupancy === "OCCUPIED")?.number || "";
-  const sup = s.staff.find((p) => p.active !== false && p.role === "SUPERVISOR" && (p.floors ?? []).includes(Number(selected[0])));
+  const to = selected ? requestRecipient(s, selected) : undefined;
   const close = () => {
     setRoom("");
     setType("towels");
@@ -64,7 +65,7 @@ export function SendRequestDialog({ open, onOpenChange, defaultRoom }: { open: b
       return;
     }
     hms.createRequest({ room: selected, type, note: note.trim(), urgent }, actorFor(s, "desktop"));
-    toast.success(`Sent to ${sup ? sup.name : "the floor supervisor"} · Room ${selected}`, { duration: 3000 });
+    toast.success(`Sent to ${to ? to.name : "housekeeping"} · Room ${selected}`, { duration: 3000 });
     close();
   };
   return (
@@ -72,7 +73,7 @@ export function SendRequestDialog({ open, onOpenChange, defaultRoom }: { open: b
       <DialogContent data-platform="desktop" className="hms-dialog">
         <DialogHeader>
           <DialogTitle>Send a request to housekeeping</DialogTitle>
-          <DialogDescription>It goes to the floor supervisor's phone. You'll see here when they're on it and when it's done.</DialogDescription>
+          <DialogDescription>It goes to the room attendant's phone. You'll see here when they're on it and when it's done.</DialogDescription>
         </DialogHeader>
         <form className="form-grid form-grid-2" onSubmit={submit}>
           <label>
@@ -96,7 +97,7 @@ export function SendRequestDialog({ open, onOpenChange, defaultRoom }: { open: b
           <label className="span-2 request-urgent">
             <Switch checked={urgent} onCheckedChange={setUrgent} /> Guest is waiting for it now
           </label>
-          <p className="muted-line span-2">Goes to <b>{sup ? sup.name : "the floor supervisor"}</b>{sup ? ` · ${wingLabel(Number(selected[0]))}` : ""}</p>
+          <p className="muted-line span-2">Goes to <b>{to ? to.name : "housekeeping"}</b>{to ? ` · ${wingLabel(Number(selected[0]))}` : ""}</p>
           <DialogFooter className="span-2">
             <Button type="button" variant="hmsGhost" size="hmsMd" onClick={close}>Cancel</Button>
             <Button type="submit" variant="hmsPrimary" size="hmsMd" disabled={!selected}>Send request</Button>
@@ -132,7 +133,7 @@ export function QueueGuestDialog({ open, onOpenChange, defaultRoom }: { open: bo
       <DialogContent data-platform="desktop" className="hms-dialog">
         <DialogHeader>
           <DialogTitle>Queue a waiting guest</DialogTitle>
-          <DialogDescription>The room jumps to #1 on the attendant's list and the supervisor gets a {s.settings.queueSlaMin}-min inspection SLA.</DialogDescription>
+          <DialogDescription>The room jumps to #1 on the attendant's list with a {s.settings.queueSlaMin}-min SLA. The AI photo inspection releases it the moment it's clean.</DialogDescription>
         </DialogHeader>
         <form className="form-grid" onSubmit={submit}>
           <label>
@@ -167,7 +168,7 @@ export function StaffDayDialog({ staffId, onClose, onOpenRoom }: { staffId: stri
   const rooms = s.rooms.filter((r) => r.attendant === staffId);
   const done = rooms.filter((r) => r.hk === "CLEAN" || r.hk === "INSPECTED");
   const inspections = rooms.flatMap((r) => r.inspections);
-  const passRate = inspections.length ? Math.round((inspections.filter((i) => i.result === "PASSED").length / inspections.length) * 100) : null;
+  const aiAvg = inspections.length ? Math.round(inspections.reduce((sum, i) => sum + i.score, 0) / inspections.length) : null;
   const avg = done.length ? Math.round(done.reduce((sum, r) => sum + (activeMinutes(s, r) ?? 0), 0) / done.length) : null;
   return (
     <Dialog open={!!person} onOpenChange={(open) => !open && onClose()}>
@@ -176,17 +177,17 @@ export function StaffDayDialog({ staffId, onClose, onOpenRoom }: { staffId: stri
           <>
             <DialogHeader>
               <DialogTitle>{person.name} · day view</DialogTitle>
-              <DialogDescription>{roleLabel[person.role]} · every room, duration, skipped items, and inspection result.</DialogDescription>
+              <DialogDescription>{roleLabel[person.role]} · every room, duration, skipped items, and AI inspection score.</DialogDescription>
             </DialogHeader>
             <div className="mini-kpis">
               <div><strong>{done.length}/{rooms.length}</strong><span>Rooms done</span></div>
               <div><strong>{rooms.reduce((sum, r) => sum + roomCredits(r), 0).toFixed(1)}</strong><span>Credits</span></div>
               <div><strong>{avg === null ? "—" : `${avg}m`}</strong><span>Avg. clean</span></div>
-              <div><strong>{passRate === null ? "—" : `${passRate}%`}</strong><span>Pass rate</span></div>
+              <div><strong>{aiAvg === null ? "—" : `${aiAvg}`}</strong><span>Avg AI score</span></div>
               <div><strong>{rooms.filter((r) => r.anomalies.length).length}</strong><span>Signals</span></div>
             </div>
             <div className="dialog-table">
-              <div className="dt-row dt-head"><span>Room</span><span>Status</span><span>Start → finish</span><span>Duration</span><span>Checklist</span><span>Inspection</span></div>
+              <div className="dt-row dt-head"><span>Room</span><span>Status</span><span>Start → finish</span><span>Duration</span><span>Checklist</span><span>AI inspection</span></div>
               {rooms.map((r) => {
                 const p = checklistProgress(s, r);
                 const ins = lastInspection(r);
@@ -197,7 +198,7 @@ export function StaffDayDialog({ staffId, onClose, onOpenRoom }: { staffId: stri
                     <span>{fmtTime(r.startedAt)} → {fmtTime(r.completedAt)}</span>
                     <span>{fmtDuration(activeMinutes(s, r))}</span>
                     <span>{p.done}/{p.total}{p.skipped ? ` · ${p.skipped} skipped` : ""}</span>
-                    <span>{ins ? `${ins.result === "PASSED" ? "✔" : "✘"} ${ins.score}%` : "—"}</span>
+                    <span>{ins ? `${ins.result === "PASSED" ? "✔" : "✘"} ${ins.score}/100` : "—"}</span>
                   </button>
                 );
               })}
@@ -256,13 +257,13 @@ export function EventLogDialog({ open, onOpenChange, onOpenRoom }: { open: boole
 
 /* ───────────── Reports ───────────── */
 
-export type ReportKey = "status" | "performance" | "compliance" | "failures";
+export type ReportKey = "status" | "performance" | "compliance" | "ai";
 
 export function buildReport(s: HmsState, key: ReportKey): { title: string; columns: string[]; rows: (string | number)[][] } {
   if (key === "status") {
     return {
       title: "Daily Room Status",
-      columns: ["Room", "Floor", "Type", "Status", "Ready", "Attendant", "Started", "Finished", "Duration (min)", "Inspector", "Score"],
+      columns: ["Room", "Floor", "Type", "Status", "Ready", "Attendant", "Started", "Finished", "Duration (min)", "Inspected by", "AI score"],
       rows: s.rooms.map((r) => {
         const ins = lastInspection(r);
         return [r.number, r.floor, r.type, displayStatus(r, s.settings), isReady(s, r) ? "Yes" : "No", r.attendant ? staffName(s, r.attendant) : "", fmtTime(r.startedAt), fmtTime(r.completedAt), activeMinutes(s, r) ?? "", ins ? staffName(s, ins.by) : "", ins?.score ?? ""];
@@ -272,7 +273,7 @@ export function buildReport(s: HmsState, key: ReportKey): { title: string; colum
   if (key === "performance") {
     return {
       title: "Attendant Performance",
-      columns: ["Attendant", "Assigned", "Done", "Credits", "Avg min", "Inspections", "Pass rate", "Signals"],
+      columns: ["Attendant", "Assigned", "Done", "Credits", "Avg min", "AI inspections", "Pass rate", "Avg AI score", "Signals"],
       rows: s.staff
         .filter((p) => p.active !== false && p.role === "ATTENDANT")
         .map((p) => {
@@ -280,7 +281,7 @@ export function buildReport(s: HmsState, key: ReportKey): { title: string; colum
           const done = rooms.filter((r) => r.hk === "CLEAN" || r.hk === "INSPECTED");
           const ins = rooms.flatMap((r) => r.inspections);
           const avg = done.length ? Math.round(done.reduce((a, r) => a + (activeMinutes(s, r) ?? 0), 0) / done.length) : "";
-          return [p.name, rooms.length, done.length, rooms.reduce((a, r) => a + roomCredits(r), 0).toFixed(1), avg, ins.length, ins.length ? `${Math.round((ins.filter((i) => i.result === "PASSED").length / ins.length) * 100)}%` : "", rooms.filter((r) => r.anomalies.length).length];
+          return [p.name, rooms.length, done.length, rooms.reduce((a, r) => a + roomCredits(r), 0).toFixed(1), avg, ins.length, ins.length ? `${Math.round((ins.filter((i) => i.result === "PASSED").length / ins.length) * 100)}%` : "", ins.length ? Math.round(ins.reduce((a, i) => a + i.score, 0) / ins.length) : "", rooms.filter((r) => r.anomalies.length).length];
         }),
     };
   }
@@ -298,13 +299,22 @@ export function buildReport(s: HmsState, key: ReportKey): { title: string; colum
     return { title: "Checklist Compliance", columns: ["Checklist", "Zone", "Item", "Required", "Done", "Skipped", "Photos"], rows };
   }
   return {
-    title: "Inspection Failures",
-    columns: ["Room", "Time", "Inspector", "Score", "Failed points", "Note", "Attendant"],
-    rows: s.rooms.flatMap((r) =>
-      r.inspections
-        .filter((i) => i.result === "FAILED")
-        .map((i) => [r.number, fmtTime(i.at), staffName(s, i.by), `${i.score}%`, i.failed.map((f) => inspectionPoints.find((p) => p.id === f)?.label ?? f).join("; "), i.note ?? "", r.attendant ? staffName(s, r.attendant) : ""]),
-    ),
+    title: "AI Inspections",
+    columns: ["Room", "Time", "Inspected by", "Result", "AI score", "Points passed", "Photo by", "Attendant"],
+    rows: s.rooms
+      .flatMap((r) =>
+        r.inspections.map((i) => [
+          r.number,
+          fmtTime(i.at),
+          staffName(s, i.by),
+          i.result === "PASSED" ? "Passed" : "Failed",
+          i.score,
+          `${inspectionPoints.length - i.failed.length}/${inspectionPoints.length}`,
+          i.photoBy ? staffName(s, i.photoBy) : "",
+          r.attendant ? staffName(s, r.attendant) : "",
+        ]),
+      )
+      .sort((a, b) => String(a[1]).localeCompare(String(b[1]))),
   };
 }
 

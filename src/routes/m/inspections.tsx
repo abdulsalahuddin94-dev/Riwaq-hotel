@@ -1,3 +1,0 @@
-import { createFileRoute } from "@tanstack/react-router";
-import { MobileInspectionsPage } from "@/components/hms/mobile-pages";
-export const Route = createFileRoute("/m/inspections")({ head: () => ({ meta: [{ title: "Inspections — Riwaq Mobile" }, { name: "description", content: "Supervisor room inspection queue." }, { property: "og:title", content: "Inspections — Riwaq Mobile" }, { property: "og:description", content: "Supervisor room inspection queue." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary_large_image" }] }), component: MobileInspectionsPage });

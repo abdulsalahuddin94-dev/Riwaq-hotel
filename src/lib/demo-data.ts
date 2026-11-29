@@ -27,8 +27,8 @@ export type Occupancy = "VACANT" | "OCCUPIED";
 export type TaskType = "DEPARTURE" | "STAYOVER" | "RECLEAN" | "POST_REPAIR";
 /** Same room types as the staff app (EmG38/hotel-hearth-ops). */
 export type RoomType = "Standard" | "Deluxe" | "Suite";
-export type Role = "ATTENDANT" | "SUPERVISOR" | "MANAGER" | "FRONT_DESK" | "ENGINEER" | "ADMIN";
-export type Persona = "Manager" | "Front Desk" | "Admin" | "Attendant" | "Supervisor" | "Engineer";
+export type Role = "ATTENDANT" | "MANAGER" | "FRONT_DESK" | "ENGINEER" | "ADMIN";
+export type Persona = "Manager" | "Front Desk" | "Admin" | "Attendant" | "Engineer";
 export type Anomaly = "TOO_FAST" | "BULK_TICK" | "NO_START" | "OFFLINE_CONFLICT";
 export type Zone =
   | "VENTILATION_WASTE"
@@ -41,7 +41,7 @@ export type Zone =
 
 export type Shift = "Morning" | "Evening";
 /** A team member. Created and managed from the dashboard (Users page); the staff app signs them in with job → photo → PIN (PD-01).
- * `floors` are wing ids for supervisors. `pin` unset means the seeded sample team (any 4 digits sign in). `active: false` hides them from sign-in and assignment. */
+ * `floors` is unused since supervisors were removed (2026-11-29). `pin` unset means the seeded sample team (any 4 digits sign in). `active: false` hides them from sign-in and assignment. */
 export type Staff = {
   id: string;
   name: string;
@@ -84,6 +84,10 @@ export type InspectionPoint = {
   critical: boolean;
 };
 
+/** Rooms are inspected by the AI photo check (`by: AI_INSPECTOR_ID`), not by a supervisor. */
+export const AI_INSPECTOR_ID = "ai";
+export const AI_INSPECTOR_NAME = "Riwaq Vision";
+
 export type Inspection = {
   by: string;
   at: number;
@@ -93,6 +97,10 @@ export type Inspection = {
   note?: string | undefined;
   remote?: boolean | undefined;
   photo?: boolean | undefined;
+  /** Housekeeper who took the inspection photo. */
+  photoBy?: string | undefined;
+  /** Inspection points the AI checked (all passed on a pass). */
+  points?: number | undefined;
 };
 
 export type Block = { type: "OOO" | "OOS"; reason: string; woId?: string | undefined; since: number };
@@ -184,7 +192,7 @@ export type Settings = {
 
 export const statusMeta: Record<RoomStatus, { label: string; labelAr: string; icon: LucideIcon; className: string }> = {
   READY: { label: "Ready", labelAr: "جاهزة", icon: CheckCircle2, className: "status-ready" },
-  AWAITING_INSPECTION: { label: "Inspect", labelAr: "بانتظار الفحص", icon: ClipboardCheck, className: "status-inspect" },
+  AWAITING_INSPECTION: { label: "AI check", labelAr: "فحص الذكاء الاصطناعي", icon: ClipboardCheck, className: "status-inspect" },
   CLEANING: { label: "Cleaning", labelAr: "قيد التنظيف", icon: Sparkles, className: "status-cleaning" },
   DIRTY: { label: "Dirty", labelAr: "غير نظيفة", icon: Bed, className: "status-dirty" },
   DND: { label: "DND", labelAr: "عدم الإزعاج", icon: Moon, className: "status-dnd" },
@@ -286,8 +294,6 @@ export const seedStaff: Staff[] = [
   { id: "ln", name: "Nora Al Ghamdi", initials: "NG", role: "ATTENDANT", shift: "Morning" },
   { id: "hm", name: "Grace Mwangi", initials: "GM", role: "ATTENDANT", shift: "Morning" },
   { id: "ks", name: "Tariq Hamdan", initials: "TH", role: "ATTENDANT", shift: "Morning" },
-  { id: "ma", name: "Noura Al Qahtani", initials: "NQ", role: "SUPERVISOR", floors: [1, 2, 3], shift: "Morning" },
-  { id: "sh", name: "Sultan Al Mutairi", initials: "SM", role: "SUPERVISOR", floors: [4, 5], shift: "Morning" },
   { id: "rf", name: "Hessa Al Suwaidi", initials: "HS", role: "MANAGER", shift: "Morning" },
   { id: "te", name: "Faisal Al Shehri", initials: "FS", role: "FRONT_DESK", shift: "Morning" },
   { id: "dm", name: "Reem Al Dosari", initials: "RD", role: "FRONT_DESK", shift: "Morning" },
@@ -302,17 +308,15 @@ export const personaStaff: Record<Persona, string> = {
   "Front Desk": "te",
   Admin: "km",
   Attendant: "ak",
-  Supervisor: "ma",
   Engineer: "fk",
 };
 
-/** Housekeeping, supervisors and maintenance sign in on the staff phone app with a PIN; the others on the dashboard with email. */
-export const STAFF_APP_ROLES: Role[] = ["ATTENDANT", "SUPERVISOR", "ENGINEER"];
+/** Housekeeping and maintenance sign in on the staff phone app with a PIN; the others on the dashboard with email. */
+export const STAFF_APP_ROLES: Role[] = ["ATTENDANT", "ENGINEER"];
 export const signsInOnPhone = (role: Role) => STAFF_APP_ROLES.includes(role);
 
 export const roleLabel: Record<Role, string> = {
   ATTENDANT: "Room Attendant",
-  SUPERVISOR: "Floor Supervisor",
   MANAGER: "Operations Manager",
   FRONT_DESK: "Front Desk",
   ENGINEER: "Engineer",
@@ -470,7 +474,7 @@ const guests = [
 type Planned = "READY" | "AWAITING" | "CLEANING" | "DIRTY" | "OCC_CLEAN" | "OCC_DIRTY" | "DND" | "OOO" | "OOS";
 
 /** A guest request reception sends to housekeeping. Same types and states as the staff app's GuestRequest
- * (EmG38/hotel-hearth-ops): the floor supervisor acknowledges and completes it on the phone; reception only sees the status. */
+ * (EmG38/hotel-hearth-ops): the room attendant acknowledges and completes it on the phone; reception only sees the status. */
 export type GuestRequestType = "towels" | "amenities" | "late_checkout" | "housekeeping" | "other";
 export type GuestRequestStatus = "pending" | "acknowledged" | "completed" | "cancelled";
 export type GuestRequest = {
@@ -615,7 +619,6 @@ export function buildSeed(): SeedState {
 
   const planOf = new Map(rooms.map((room, i) => [room.number, plan[i] as Planned]));
   const byPlan = (p: Planned) => rooms.filter((r) => planOf.get(r.number) === p);
-  const supervisorFor = (floor: number) => (floor <= 3 ? "ma" : "sh");
 
   log(7 * 60 + 30, "rf", undefined, "ASSIGNMENTS_PUBLISHED", "Morning assignments published · 8 attendants");
 
@@ -687,13 +690,13 @@ export function buildSeed(): SeedState {
         room.completedAt = cursor + duration;
         room.hk = "CLEAN";
         log(room.completedAt, attendant.id, room.number, "CLEAN_COMPLETED", `Marked clean · ${duration} min`);
-        if (phase === "READY" || phase === "OCC_CLEAN") {
-          const at = Math.min(DEMO_START - 2, room.completedAt + 4 + Math.floor(rand() * 30));
-          const score = 90 + Math.round(rand() * 10);
-          const by = supervisorFor(room.floor);
-          room.inspections.push({ by, at, score, result: "PASSED", failed: [] });
+        {
+          // The housekeeper's photo is the inspection: the AI passes the room a minute later.
+          const at = Math.min(DEMO_START - 2, room.completedAt + 1);
+          const score = 95 + Math.round(rand() * 4);
+          room.inspections.push({ by: AI_INSPECTOR_ID, at, score, result: "PASSED", failed: [], photo: true, photoBy: attendant.id, points: inspectionPoints.length });
           room.hk = "INSPECTED";
-          log(at, by, room.number, "INSPECTION_PASSED", `Inspection passed · ${score}%`);
+          log(at, AI_INSPECTOR_ID, room.number, "AI_INSPECTION_PASSED", `AI photo inspection passed · ${score}/100 · ${inspectionPoints.length}/${inspectionPoints.length} points`);
         }
         cursor = room.completedAt + gap;
       }
@@ -715,25 +718,6 @@ export function buildSeed(): SeedState {
     log((offline.completedAt ?? 600) + 1, null, offline.number, "SYNC_CONFLICT", "Offline ticks synced after room was reassigned · kept with conflict flag");
   }
 
-  // Re-clean after failed inspection (2 dirty + 1 cleaning)
-  const reclean = [...byPlan("DIRTY").slice(0, 2), ...byPlan("CLEANING").slice(3, 4)];
-  reclean.forEach((room, i) => {
-    const by = supervisorFor(room.floor);
-    const at = 8 * 60 + 50 + i * 35;
-    room.inspections.push({
-      by,
-      at,
-      score: 78 + i * 3,
-      result: "FAILED",
-      failed: i === 0 ? ["i2", "i7"] : i === 1 ? ["i4", "i10", "i12"] : ["i8", "i9"],
-      note: i === 0 ? "Hair on pillow, sink has water marks" : i === 1 ? "Carpet not vacuumed under desk, towels missing" : "Shower glass streaks",
-      photo: true,
-    });
-    log(at - 25, room.attendant, room.number, "CLEAN_COMPLETED", "Marked clean · first pass");
-    log(at, by, room.number, "INSPECTION_FAILED", `Inspection failed · ${78 + i * 3}% → re-clean`);
-    room.taskType = "RECLEAN";
-  });
-
   // DND
   byPlan("DND").forEach((room, i) => {
     room.dnd = { since: i === 0 ? -20 * 60 : 9 * 60 + 10 * i };
@@ -741,12 +725,12 @@ export function buildSeed(): SeedState {
   });
 
   // Queue rooms & VIP arrivals
-  // Queue the most recently cleaned room so its 15-min inspection SLA is still running at 11:00.
-  const queued = byPlan("AWAITING")
-    .filter((r) => !r.anomalies.length)
-    .sort((a, b) => (b.completedAt ?? 0) - (a.completedAt ?? 0))[0];
+  // Queue a room that is being cleaned now so its 15-min SLA is still running at 11:00.
+  const queued = byPlan("CLEANING")
+    .filter((r) => !r.anomalies.length && r.hk === "IN_PROGRESS")
+    .sort((a, b) => (b.startedAt ?? 0) - (a.startedAt ?? 0))[0];
   if (queued) {
-    queued.queue = { guest: "Mr. Abdullah Al Rashid", at: (queued.completedAt ?? DEMO_START) - 8 };
+    queued.queue = { guest: "Mr. Abdullah Al Rashid", at: DEMO_START - 8 };
     queued.arrival = { guest: "Mr. Abdullah Al Rashid", eta: "Waiting in lobby" };
     log(queued.queue.at, "te", queued.number, "QUEUE_ADDED", "Guest queued · Mr. Abdullah Al Rashid waiting");
   }

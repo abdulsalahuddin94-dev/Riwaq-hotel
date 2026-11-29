@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
-import { BatteryFull, Bell, Briefcase, ChevronLeft, ClipboardCheck, Grid2X2, Home, RotateCcw, Signal, User, Wifi, Wrench, X } from "lucide-react";
+import { BatteryFull, Bell, Briefcase, ChevronLeft, Home, RotateCcw, Signal, User, Wifi, Wrench, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { type Persona, property } from "@/lib/demo-data";
 import { hms, useHms } from "@/lib/hms-store";
@@ -15,30 +15,22 @@ const attendantTabs = [
   { to: "/m/me", label: "Me", labelAr: "حسابي", icon: User },
 ] as const;
 
-const supervisorTabs = [
-  { to: "/m/inspections", label: "Inspect", labelAr: "الفحص", icon: ClipboardCheck },
-  { to: "/m/floor", label: "Wings", labelAr: "الأجنحة", icon: Grid2X2 },
-  { to: "/m/alerts", label: "Alerts", labelAr: "التنبيهات", icon: Bell },
-  { to: "/m/me", label: "Me", labelAr: "حسابي", icon: User },
-] as const;
-
 const engineerTabs = [
   { to: "/m/work-orders", label: "Jobs", labelAr: "المهام", icon: Wrench },
   { to: "/m/alerts", label: "Alerts", labelAr: "التنبيهات", icon: Bell },
   { to: "/m/me", label: "Me", labelAr: "حسابي", icon: User },
 ] as const;
 
-export const mobilePersonaHome = { Attendant: "/m/rooms", Supervisor: "/m/inspections", Engineer: "/m/work-orders" } as const;
+export const mobilePersonaHome = { Attendant: "/m/rooms", Engineer: "/m/work-orders" } as const;
 type MobilePersona = keyof typeof mobilePersonaHome;
 
 export function useMobilePersona(): MobilePersona {
   const s = useHms();
-  return (["Attendant", "Supervisor", "Engineer"].includes(s.mobilePersona) ? s.mobilePersona : "Attendant") as MobilePersona;
+  return (["Attendant", "Engineer"].includes(s.mobilePersona) ? s.mobilePersona : "Attendant") as MobilePersona;
 }
 
 function personaForRoute(pathname: string): MobilePersona | null {
   if (pathname === "/m/rooms") return "Attendant";
-  if (pathname.startsWith("/m/inspections") || pathname === "/m/floor") return "Supervisor";
   if (pathname.startsWith("/m/work-orders")) return "Engineer";
   return null;
 }
@@ -126,7 +118,7 @@ export function MobileShell({
     if (routePersona && routePersona !== persona) hms.setPersona("mobile", routePersona);
   }, [routePersona, persona]);
 
-  const tabs = persona === "Supervisor" ? supervisorTabs : persona === "Engineer" ? engineerTabs : attendantTabs;
+  const tabs = persona === "Engineer" ? engineerTabs : attendantTabs;
   const changePersona = (next: Persona) => {
     hms.setPersona("mobile", next);
     const home = mobilePersonaHome[next as MobilePersona];
@@ -159,7 +151,7 @@ export function MobileShell({
                   <h1>{title}</h1>
                   <p>{subtitle ?? tr.t(property.name, property.nameAr)}</p>
                 </div>
-                {!back ? <span className="mobile-role-pill">{persona === "Attendant" ? tr.t("Housekeeper", "تنظيف الغرف") : persona === "Supervisor" ? tr.t("Supervisor", "مشرفة") : tr.t("Engineer", "صيانة")}</span> : null}
+                {!back ? <span className="mobile-role-pill">{persona === "Attendant" ? tr.t("Housekeeper", "تنظيف الغرف") : tr.t("Engineer", "صيانة")}</span> : null}
               </header> : null}
               {!bare ? <div className={cn("mobile-scroll-area", !footer && "mobile-scroll-dock")} ref={setScroller}>{children}</div> : null}
               {footer && !bare ? <div className="m-footer">{footer}</div> : null}
@@ -179,7 +171,6 @@ export function MobileShell({
           <span>Role</span>
           <select value={persona} onChange={(event) => changePersona(event.target.value as Persona)}>
             <option value="Attendant">Housekeeper · Maria</option>
-            <option value="Supervisor">Supervisor · Noura</option>
             <option value="Engineer">Engineer · Mansoor</option>
           </select>
         </label>

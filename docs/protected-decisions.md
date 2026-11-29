@@ -105,7 +105,7 @@ Example reply (Egyptian Arabic, the way Claude would answer @EmG38 or Abdul):
 
 ## PD-09 · Room status is separate dimensions; "Ready" is derived
 - **Decided:** 2026-09-23. By @abdulsalahuddin94-dev.
-- **What:** Housekeeping, occupancy, maintenance and availability are separate fields. "Ready" = vacant ∧ inspected ∧ unblocked, computed, never set by hand. Status always shows colour + icon + text.
+- **What:** Housekeeping, occupancy, maintenance and availability are separate fields. "Ready" = vacant ∧ inspected ∧ unblocked, computed, never set by hand. Status always shows colour + icon + text. Since 2026-11-29 "inspected" comes from the AI photo inspection, not a supervisor; the rule itself is unchanged.
 - **Why / basis:** OPERA and Cloudbeds research (`research/housekeeping-research.md`): collapsing status into one field is the main cause of "front desk sent a guest to a dirty room". Spec §8. WCAG 2.2 SC 1.4.1 for colour + icon + text.
 - **If changed:** wrong rooms released to guests; status unreadable for colour-blind users.
 - **Where:** `src/lib/hms-store.ts`, `src/components/hms/readiness.ts`, `status.tsx`.

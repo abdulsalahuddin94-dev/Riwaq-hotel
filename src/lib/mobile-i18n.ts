@@ -94,7 +94,6 @@ const zoneAr: Record<Zone, string> = {
 
 const roleAr: Record<Role, string> = {
   ATTENDANT: "عاملة غرف",
-  SUPERVISOR: "مشرفة طابق",
   MANAGER: "مديرة العمليات",
   FRONT_DESK: "الاستقبال",
   ENGINEER: "فني صيانة",
@@ -248,6 +247,7 @@ const eventAr: Record<string, string> = {
   CLEAN_RESUMED: "استأنف التنظيف",
   CLEAN_COMPLETED: "أنهى التنظيف",
   INSPECTION_PASSED: "اجتازت الفحص",
+  AI_INSPECTION_PASSED: "اجتازت الفحص الذكي بالصور",
   INSPECTION_FAILED: "لم تجتز الفحص · إعادة تنظيف",
   DND_FLAGGED: "علامة عدم الإزعاج على الباب",
   DND_CLEARED: "أُزيلت علامة عدم الإزعاج",
@@ -256,7 +256,7 @@ const eventAr: Record<string, string> = {
   WO_ACCEPTED: "قُبل أمر الصيانة",
   WO_ASSIGNED: "أُسند أمر الصيانة",
   WO_STARTED: "بدأ الإصلاح",
-  WO_RESOLVED: "تم الإصلاح · بانتظار تحقق المشرف",
+  WO_RESOLVED: "تم الإصلاح · بانتظار تحقق المدير",
   BLOCK_RELEASED: "تم التحقق وفُك الحجز",
   DAMAGE_REPORTED: "بلاغ تلف",
   LOST_FOUND_LOGGED: "تسجيل مفقودات",

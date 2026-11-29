@@ -129,7 +129,7 @@ export function notificationItems(s: HmsState): NoteItem[] {
           ? `Room ${r.number} is ready for ${r.queue.guest}`
           : `${r.queue.guest} waiting in the lobby`,
         detail: ready
-          ? "Confirmed by the supervisor · you can check the guest in"
+          ? "Verified by AI photo inspection · you can check the guest in"
           : `Room ${r.number} is ${statusMeta[st].label.toLowerCase()} · waiting ${Math.max(0, now - r.queue.at)} min`,
         room: r.number,
       });

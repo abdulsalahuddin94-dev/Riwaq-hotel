@@ -22,7 +22,7 @@ import {
 } from "./msym";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { wingLabel, wingShort, fmtDuration, fmtTime, type GuestRequest, guestRequestLabel, personaStaff, property, type Room, type RoomStatus, statusMeta } from "@/lib/demo-data";
+import { AI_INSPECTOR_ID, AI_INSPECTOR_NAME, inspectionPoints, wingLabel, wingShort, fmtDuration, fmtTime, type GuestRequest, guestRequestLabel, personaStaff, property, type Room, type RoomStatus, statusMeta } from "@/lib/demo-data";
 import {
   activeMinutes,
   actorFor,
@@ -55,7 +55,7 @@ import { photos } from "./illustrations";
 
 const KPI_STATUSES: { status: RoomStatus; label: string; helper: (n: number, s: ReturnType<typeof useHms>) => string; group?: RoomStatus[] }[] = [
   { status: "READY", label: "Ready", helper: () => "trusted for check-in" },
-  { status: "AWAITING_INSPECTION", label: "Inspect", helper: () => "awaiting supervisor" },
+  { status: "AWAITING_INSPECTION", label: "AI check", helper: () => "photo being checked" },
   { status: "CLEANING", label: "Cleaning", helper: (_, s) => `${s.rooms.filter((r) => r.hk === "PAUSED").length} paused` },
   { status: "DIRTY", label: "Dirty", helper: () => "not started" },
   { status: "BLOCKED_OOO", label: "Blocked", helper: () => "OOO / OOS", group: ["BLOCKED_OOO", "BLOCKED_OOS"] },
@@ -187,7 +187,7 @@ function BoardContent() {
       <div className="board-workspace">
         <section className="board-panel board-panel-ops">
           <div className="section-heading">
-            <div><h2>Rooms by wing</h2><p>Open a room for its status, who cleaned it and the supervisor's check.</p></div>
+            <div><h2>Rooms by wing</h2><p>Open a room for its status, who cleaned it and its AI inspection.</p></div>
             <div className="toolbar-actions">
               <Button variant={showFilters || activeFilters ? "hmsSecondary" : "hmsGhost"} size="hmsMd" onClick={() => setShowFilters((v) => !v)} aria-expanded={showFilters}>
                 <Filter aria-hidden="true" /> Filters{activeFilters ? ` · ${activeFilters}` : ""}
@@ -253,7 +253,7 @@ function BoardContent() {
 
 export function TeamPage() {
   return (
-    <DesktopShell title="Team Progress" eyebrow="On shift · 8 attendants · 2 supervisors">
+    <DesktopShell title="Team Progress" eyebrow="On shift · 8 attendants · every room checked by AI photo inspection">
       <TeamContent />
     </DesktopShell>
   );
@@ -265,23 +265,26 @@ function TeamContent() {
   const navigate = useNavigate();
   const [staffId, setStaffId] = useState<string | null>(null);
   const attendants = s.staff.filter((p) => p.active !== false && p.role === "ATTENDANT");
-  const supervisors = s.staff.filter((p) => p.active !== false && p.role === "SUPERVISOR");
+  const aiInspections = s.rooms
+    .flatMap((r) => r.inspections.filter((i) => i.by === AI_INSPECTOR_ID).map((i) => ({ room: r, ins: i })))
+    .sort((a, b) => b.ins.at - a.ins.at);
+  const aiAvg = aiInspections.length ? Math.round(aiInspections.reduce((sum, x) => sum + x.ins.score, 0) / aiInspections.length) : null;
   const signals = s.rooms.filter((r) => r.anomalies.length);
   return (
     <>
       <section className="content-panel">
         <div className="section-heading">
-          <div><h2>Attendant progress</h2><p>Click a person for their full day: rooms, durations, skipped items, inspections.</p></div>
+          <div><h2>Attendant progress</h2><p>Click a person for their full day: rooms, durations, skipped items, AI inspection scores.</p></div>
           <Button variant="hmsPrimary" size="hmsLg" onClick={() => void navigate({ to: "/app/assign" })}><Users aria-hidden="true" /> Manage shift</Button>
         </div>
         <div className="data-table">
-          <div className="table-row table-header team-row"><span>Team member</span><span>Progress</span><span>Current room</span><span>Credits</span><span>Pass rate</span><span>Signals</span></div>
+          <div className="table-row table-header team-row"><span>Team member</span><span>Progress</span><span>Current room</span><span>Credits</span><span>AI score</span><span>Signals</span></div>
           {attendants.map((person) => {
             const rooms = s.rooms.filter((r) => r.attendant === person.id);
             const done = rooms.filter((r) => r.hk === "CLEAN" || r.hk === "INSPECTED").length;
             const current = rooms.find((r) => r.hk === "IN_PROGRESS" || r.hk === "PAUSED");
             const ins = rooms.flatMap((r) => r.inspections);
-            const pass = ins.length ? Math.round((ins.filter((i) => i.result === "PASSED").length / ins.length) * 100) : null;
+            const avg = ins.length ? Math.round(ins.reduce((sum, i) => sum + i.score, 0) / ins.length) : null;
             const signals = rooms.filter((r) => r.anomalies.length).length;
             const credits = rooms.reduce((sum, r) => sum + roomCredits(r), 0);
             return (
@@ -290,7 +293,7 @@ function TeamContent() {
                 <span><bdi>{done}/{rooms.length}</bdi><em><i style={{ inlineSize: `${rooms.length ? Math.round((done / rooms.length) * 100) : 0}%` }} /></em></span>
                 <span>{current ? <bdi>{current.number} · {current.hk === "PAUSED" ? "paused" : fmtDuration(activeMinutes(s, current))}</bdi> : "—"}</span>
                 <span className={cn(credits > s.settings.targetCredits && "over-target")}>{credits.toFixed(1)}</span>
-                <span>{pass === null ? "—" : `${pass}%`}</span>
+                <span>{avg === null ? "—" : `${avg}/100`}</span>
                 <span>{signals ? <strong className="signal"><AlertTriangle aria-hidden="true" /> {signals} signal{signals > 1 ? "s" : ""}</strong> : "Clear"}</span>
               </button>
             );
@@ -298,28 +301,26 @@ function TeamContent() {
         </div>
       </section>
       <section className="content-panel mt-5">
-        <div className="section-heading"><div><h2>Supervisors</h2><p>Inspections completed today and rooms waiting on their floors.</p></div></div>
-        <div className="supervisor-grid">
-          {supervisors.map((p) => {
-            const done = s.rooms.flatMap((r) => r.inspections).filter((i) => i.by === p.id);
-            const waiting = s.rooms.filter((r) => r.hk === "CLEAN" && (p.floors ?? []).includes(r.floor));
-            return (
-              <article key={p.id}>
-                <div className="staff-cell"><i>{p.initials}</i><b>{p.name}</b></div>
-                <p>{(p.floors ?? []).map(wingShort).join(" · ")}</p>
-                <div className="mini-kpis">
-                  <div><strong>{done.length}</strong><span>Inspected</span></div>
-                  <div><strong>{done.filter((i) => i.result === "FAILED").length}</strong><span>Rejected</span></div>
-                  <div><strong>{waiting.length}</strong><span>Waiting</span></div>
-                </div>
-                {waiting.length ? (
-                  <div className="chip-row">
-                    {waiting.map((r) => <button type="button" className="room-chip" key={r.number} onClick={() => openRoom(r.number)}>{r.number}{r.queue ? " ⚡" : ""}</button>)}
-                  </div>
-                ) : null}
-              </article>
-            );
-          })}
+        <div className="section-heading"><div><h2>AI photo inspection</h2><p>Each attendant photographs the finished room; {AI_INSPECTOR_NAME} checks all {inspectionPoints.length} points and releases it to the front desk.</p></div></div>
+        <div className="ai-grid">
+          <article>
+            <div className="staff-cell"><i><Sparkles aria-hidden="true" /></i><b>{AI_INSPECTOR_NAME}</b></div>
+            <p>Today</p>
+            <div className="mini-kpis">
+              <div><strong>{aiInspections.length}</strong><span>Rooms inspected</span></div>
+              <div><strong>{aiAvg ?? "—"}</strong><span>Avg score</span></div>
+              <div><strong>100%</strong><span>Passed first photo</span></div>
+            </div>
+          </article>
+          <article>
+            <div className="staff-cell"><i><CheckCircle2 aria-hidden="true" /></i><b>Latest inspections</b></div>
+            <p>Open a room for its AI report</p>
+            <div className="chip-row">
+              {aiInspections.slice(0, 12).map(({ room, ins }) => (
+                <button type="button" className="room-chip" key={`${room.number}-${ins.at}`} onClick={() => openRoom(room.number)}>{room.number} · {ins.score}</button>
+              ))}
+            </div>
+          </article>
         </div>
       </section>
       <section className="content-panel mt-5">
@@ -462,7 +463,7 @@ export function ReportsPage() {
 
 export function FrontDeskPage() {
   return (
-    <DesktopShell title="Front Desk" eyebrow="Room status confirmed by housekeeping · send requests to the floor supervisor">
+    <DesktopShell title="Front Desk" eyebrow="Room status verified by AI photo inspection · send requests to housekeeping">
       <FrontDeskContent />
     </DesktopShell>
   );
@@ -475,7 +476,7 @@ const REQUEST_STATE: Record<GuestRequest["status"], { label: string; icon: typeo
   cancelled: { label: "Cancelled", icon: X, className: "req-cancelled" },
 };
 
-/** Reception needs one answer per room: can I give it to a guest? Details (checklist, timings, signals) stay with the supervisor. */
+/** Reception needs one answer per room: can I give it to a guest? Details (checklist, timings, signals) stay with the manager. */
 function FrontDeskContent() {
   const s = useHms();
   const { openRoom } = useDesktop();
@@ -556,7 +557,7 @@ function FrontDeskContent() {
           ) : null}
           <section className="content-panel">
             <div className="section-heading">
-              <div><h2>Requests to housekeeping</h2><p>Sent to the floor supervisor's phone.</p></div>
+              <div><h2>Requests to housekeeping</h2><p>Sent to the room attendant's phone.</p></div>
               <Button variant="hmsPrimary" size="hmsMd" onClick={() => setRequestOpen(true)}><Send aria-hidden="true" /> New request</Button>
             </div>
             {requests.length === 0 ? (

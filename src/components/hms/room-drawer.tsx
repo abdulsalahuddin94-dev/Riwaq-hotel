@@ -4,7 +4,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent } from "@/components/ui/sheet";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { fmtDuration, fmtTime, guestRequestLabel, hkLabel, inspectionPoints } from "@/lib/demo-data";
+import { AI_INSPECTOR_NAME, fmtDuration, fmtTime, guestRequestLabel, hkLabel, inspectionPoints } from "@/lib/demo-data";
 import {
   activeMinutes,
   actorFor,
@@ -51,7 +51,7 @@ function RoomDrawerBody({ number }: { number: string }) {
   const attendants = s.staff.filter((p) => p.active !== false && p.role === "ATTENDANT");
   const isManager = persona === "Manager" || persona === "Admin";
   const isFrontDesk = persona === "Front Desk" || persona === "Manager";
-  /** Reception sees the confirmed state only; details stay with the floor supervisor (owner, 2026-11-18). */
+  /** Reception sees the AI-verified state only; details stay with the manager (owner, 2026-11-18; AI since 2026-11-29). */
   const lite = persona === "Front Desk";
   const openRequests = s.requests.filter((q) => q.room === number && (q.status === "pending" || q.status === "acknowledged"));
 
@@ -68,7 +68,7 @@ function RoomDrawerBody({ number }: { number: string }) {
         </div>
       </div>
 
-      <SupervisorCheck inspection={inspection} by={inspection ? staffName(s, inspection.by) : ""} hk={hkLabel[room.hk]} />
+      <AiCheck inspection={inspection} photoBy={inspection?.photoBy ? staffName(s, inspection.photoBy) : ""} hk={hkLabel[room.hk]} />
 
       {lite ? null : <HeritageNotice room={room} compact />}
 
@@ -169,7 +169,7 @@ function RoomDrawerBody({ number }: { number: string }) {
       {lite ? null : (
       <Tabs defaultValue="inspection" className="drawer-tabs">
         <TabsList>
-          <TabsTrigger value="inspection">Supervisor checks ({room.inspections.length})</TabsTrigger>
+          <TabsTrigger value="inspection">AI inspections ({room.inspections.length})</TabsTrigger>
           <TabsTrigger value="timeline">Timeline ({events.length})</TabsTrigger>
         </TabsList>
 
@@ -198,8 +198,8 @@ function RoomDrawerBody({ number }: { number: string }) {
               <article className={cn("inspection-result", ins.result === "PASSED" ? "inspection-pass" : "inspection-fail")} key={`${ins.at}-${index}`}>
                 <header>
                   <ClipboardCheck aria-hidden="true" />
-                  <strong>{ins.result === "PASSED" ? "Passed" : "Failed"} · {ins.score}%</strong>
-                  <span>{staffName(s, ins.by)} · {fmtTime(ins.at)}{ins.remote ? " · remote" : ""}</span>
+                  <strong>{ins.result === "PASSED" ? "Passed" : "Failed"} · {ins.score}/100{ins.points ? ` · ${ins.points}/${ins.points} points` : ""}</strong>
+                  <span>{staffName(s, ins.by)} · {fmtTime(ins.at)}{ins.photoBy ? ` · photo by ${staffName(s, ins.photoBy)}` : ""}</span>
                 </header>
                 {ins.failed.length ? (
                   <ul>
@@ -222,31 +222,33 @@ function RoomDrawerBody({ number }: { number: string }) {
 }
 
 /**
- * The room state as the supervisor confirmed it on their phone. Reception sees this, not the attendant's
- * checklist (owner, 2026-11-18): the supervisor's inspection is the confirmation that matters at the desk.
+ * The room state as the AI photo inspection verified it. Reception sees this, not the attendant's
+ * checklist (owner, 2026-11-18): the inspection is the confirmation that matters at the desk. Since
+ * 2026-11-29 the attendant's photo is the inspection; there is no supervisor step.
  */
-function SupervisorCheck({ inspection, by, hk }: { inspection: ReturnType<typeof lastInspection>; by: string; hk: string }) {
+function AiCheck({ inspection, photoBy, hk }: { inspection: ReturnType<typeof lastInspection>; photoBy: string; hk: string }) {
   if (!inspection) {
     return (
-      <div className="supervisor-check supervisor-check-pending">
+      <div className="ai-check ai-check-pending">
         <Clock aria-hidden="true" />
         <div>
-          <span className="supervisor-check-eyebrow">Supervisor check</span>
-          <strong>Not confirmed yet</strong>
-          <p>No supervisor has inspected this room today. Housekeeping status: {hk}.</p>
+          <span className="ai-check-eyebrow">AI photo inspection</span>
+          <strong>Not inspected yet</strong>
+          <p>Runs when the attendant photographs the finished room. Housekeeping status: {hk}.</p>
         </div>
       </div>
     );
   }
   const passed = inspection.result === "PASSED";
   return (
-    <div className={cn("supervisor-check", passed ? "supervisor-check-pass" : "supervisor-check-fail")}>
+    <div className={cn("ai-check", passed ? "ai-check-pass" : "ai-check-fail")}>
       {passed ? <ShieldCheck aria-hidden="true" /> : <XCircle aria-hidden="true" />}
       <div>
-        <span className="supervisor-check-eyebrow">Supervisor check</span>
-        <strong>{passed ? "Inspected · passed" : "Inspected · failed, sent back"} · {inspection.score}%</strong>
+        <span className="ai-check-eyebrow">AI photo inspection</span>
+        <strong>{passed ? "Passed · room ready" : "Needs another pass"} · {inspection.score}/100</strong>
         <p>
-          {inspection.remote ? "Remotely approved by" : "Confirmed from phone by"} {by} at {fmtTime(inspection.at)}
+          {inspection.points ? `${inspection.points}/${inspection.points} points passed · ` : ""}
+          {AI_INSPECTOR_NAME} at {fmtTime(inspection.at)}{photoBy ? ` · photo by ${photoBy}` : ""}
         </p>
       </div>
     </div>
