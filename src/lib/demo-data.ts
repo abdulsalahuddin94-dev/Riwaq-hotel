@@ -27,8 +27,9 @@ export type Occupancy = "VACANT" | "OCCUPIED";
 export type TaskType = "DEPARTURE" | "STAYOVER" | "RECLEAN" | "POST_REPAIR";
 /** Same room types as the staff app (EmG38/hotel-hearth-ops). */
 export type RoomType = "Standard" | "Deluxe" | "Suite";
-export type Role = "ATTENDANT" | "MANAGER" | "FRONT_DESK" | "ENGINEER" | "ADMIN";
-export type Persona = "Manager" | "Front Desk" | "Admin" | "Attendant" | "Engineer";
+/** Dashboard roles are Manager and Front Office only; there is no admin or supervisor (owner, 2026-11-29). */
+export type Role = "ATTENDANT" | "MANAGER" | "FRONT_DESK" | "ENGINEER";
+export type Persona = "Manager" | "Front Desk" | "Attendant" | "Engineer";
 export type Anomaly = "TOO_FAST" | "BULK_TICK" | "NO_START" | "OFFLINE_CONFLICT";
 export type Zone =
   | "VENTILATION_WASTE"
@@ -50,7 +51,7 @@ export type Staff = {
   floors?: number[] | undefined;
   shift?: Shift | undefined;
   phone?: string | undefined;
-  /** Dashboard sign-in (manager, front desk, admin). */
+  /** Dashboard sign-in (manager, front office). */
   email?: string | undefined;
   pin?: string | undefined;
   /** Small square portrait (data URL, ~160px) used on the staff sign-in face grid. Unset → illustrated avatar. */
@@ -299,14 +300,12 @@ export const seedStaff: Staff[] = [
   { id: "dm", name: "Reem Al Dosari", initials: "RD", role: "FRONT_DESK", shift: "Morning" },
   { id: "fk", name: "Mansoor Al Balushi", initials: "MB", role: "ENGINEER", shift: "Morning" },
   { id: "hf", name: "Yousef Al Kuwari", initials: "YK", role: "ENGINEER", shift: "Morning" },
-  { id: "km", name: "Khalid Al Otaibi", initials: "KO", role: "ADMIN", shift: "Morning" },
 ];
 
 /** Staff member each demo persona acts as. */
 export const personaStaff: Record<Persona, string> = {
   Manager: "rf",
   "Front Desk": "te",
-  Admin: "km",
   Attendant: "ak",
   Engineer: "fk",
 };
@@ -318,9 +317,8 @@ export const signsInOnPhone = (role: Role) => STAFF_APP_ROLES.includes(role);
 export const roleLabel: Record<Role, string> = {
   ATTENDANT: "Room Attendant",
   MANAGER: "Operations Manager",
-  FRONT_DESK: "Front Desk",
+  FRONT_DESK: "Front Office",
   ENGINEER: "Engineer",
-  ADMIN: "Admin",
 };
 
 /* ───────────────────────── Checklists ───────────────────────── */

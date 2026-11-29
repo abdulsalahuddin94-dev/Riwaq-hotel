@@ -34,7 +34,7 @@ flowchart TD
 Entry starts at sign-in. Switching desktop/phone also opens the destination sign-in screen. These are simulated client-side preview flows, not real authentication; existing workspace links remain directly accessible.
 
 ## Desktop console (`/app/*`)
-Sidebar order as in `desktop-shell.tsx`. Personas: Manager (all pages), Front Desk (Front Desk + Reservations only), Admin (Users, Live Board, Reports); switch in the account menu. Every page has the **notification bell** (top right of the page heading; on the Live Board it sits on the welcome photo). Since 2026-11-18 the dashboard only covers what the staff app (EmG38/hotel-hearth-ops) also covers, so maintenance is not on the dashboard.
+Sidebar order as in `desktop-shell.tsx`. Personas: Manager (all pages, including Users) and Front Office (Front Desk + Reservations only); switch in the account menu. There is no admin account since 2026-11-29. Every page has the **notification bell** (top right of the page heading; on the Live Board it sits on the welcome photo). Since 2026-11-18 the dashboard only covers what the staff app (EmG38/hotel-hearth-ops) also covers, so maintenance is not on the dashboard.
 
 | URL | Screen (component) | Main persona | What it answers / does |
 |---|---|---|---|
@@ -44,7 +44,7 @@ Sidebar order as in `desktop-shell.tsx`. Personas: Manager (all pages), Front De
 | `/app/assign` | Assignments (`AssignPage`) | Manager | Assign and re-assign rooms to attendants by wing; auto-assign; publish. |
 | `/app/team` | Team Progress (`TeamPage`) | Manager | Each attendant's rooms done / in progress and average AI score, the AI photo inspection panel (rooms inspected, avg score, latest inspections), accountability signals. Opens **Staff day** dialog. |
 | `/app/reports` | Reports (`ReportsPage` → `ReportsContent`) | Manager | Charts (turn times, AI inspection pass rate, AI score by attendant), AI Inspections export, PNG/CSV export, report preview. |
-| `/app/users` | Users (`users-page.tsx`) | Manager / Admin | Create, edit, deactivate/reactivate team members; photo (upload or camera, optional; shown on staff sign-in), job, shift, phone or work email. Staff-app jobs get a one-time 4-digit PIN (reset any time); dashboard jobs get a one-time temporary password. |
+| `/app/users` | Users (`users-page.tsx`) | Manager | Create, edit, deactivate/reactivate team members; photo (upload or camera, optional; shown on staff sign-in), job, shift, phone or work email. Staff-app jobs get a one-time 4-digit PIN (reset any time); dashboard jobs get a one-time temporary password. |
 | `/app/escalations`, `/app/work-orders`, `/app/settings` | redirect to `/app/board` | — | Removed 2026-11-18 (bell replaces Escalations; maintenance isn't in the staff app; Settings held only read-only property info, wing room counts are on the Live Board). Kept as redirects so old links don't break. |
 | `/login` | Desktop sign-in (`DesktopLoginPage`) | All | Split screen: courtyard illustration + night form (no real auth). |
 

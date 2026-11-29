@@ -48,28 +48,26 @@ const navItems = [
 
 type NavPath = (typeof navItems)[number]["to"];
 
-const personaNav: Record<"Manager" | "Front Desk" | "Admin", NavPath[]> = {
+const personaNav: Record<"Manager" | "Front Desk", NavPath[]> = {
   Manager: navItems.map((n) => n.to),
   "Front Desk": ["/app/front-desk", "/app/reservations"],
-  Admin: ["/app/users", "/app/board", "/app/reports"],
 };
 
-export const personaHome: Record<"Manager" | "Front Desk" | "Admin", NavPath> = {
+export const personaHome: Record<"Manager" | "Front Desk", NavPath> = {
   Manager: "/app/board",
   "Front Desk": "/app/front-desk",
-  Admin: "/app/users",
 };
 
-const personas: Persona[] = ["Manager", "Front Desk", "Admin"];
+/** Two dashboard accounts only: Manager (every page, including Users) and Front Office (owner, 2026-11-29). */
+const personas: Persona[] = ["Manager", "Front Desk"];
 
 type DesktopCtx = { openRoom: (number: string) => void };
 const DesktopContext = createContext<DesktopCtx>({ openRoom: () => undefined });
 export const useDesktop = () => useContext(DesktopContext);
 
-const personaAccount: Record<"Manager" | "Front Desk" | "Admin", { id: string; title: string }> = {
+const personaAccount: Record<"Manager" | "Front Desk", { id: string; title: string }> = {
   Manager: { id: "rf", title: "Operations Manager" },
   "Front Desk": { id: "te", title: "Front Office" },
-  Admin: { id: "km", title: "System Admin" },
 };
 
 function UserMenu({ persona, onSwitch, collapsed }: { persona: keyof typeof personaAccount; onSwitch: (next: Persona) => void; collapsed: boolean }) {
