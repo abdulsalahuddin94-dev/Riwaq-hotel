@@ -62,8 +62,8 @@ export const personaHome: Record<"Manager" | "Front Desk", NavPath> = {
 /** Two dashboard accounts only: Manager (every page, including Users) and Front Office (owner, 2026-11-29). */
 const personas: Persona[] = ["Manager", "Front Desk"];
 
-type DesktopCtx = { openRoom: (number: string) => void };
-const DesktopContext = createContext<DesktopCtx>({ openRoom: () => undefined });
+type DesktopCtx = { openRoom: (number: string) => void; openRoomNumber: string | null };
+const DesktopContext = createContext<DesktopCtx>({ openRoom: () => undefined, openRoomNumber: null });
 export const useDesktop = () => useContext(DesktopContext);
 
 const personaAccount: Record<"Manager" | "Front Desk", { id: string; title: string }> = {
@@ -136,7 +136,7 @@ export function DesktopShell({ title, eyebrow, children }: { title: string; eyeb
   };
 
   return (
-    <DesktopContext.Provider value={{ openRoom: setOpenRoom }}>
+    <DesktopContext.Provider value={{ openRoom: setOpenRoom, openRoomNumber: openRoom }}>
       <div className="desktop-shell" data-platform="desktop" data-theme="light">
         <a className="skip-link" href="#main-content">Skip to content</a>
         {mobileNav ? <button className="sidebar-scrim" type="button" aria-label="Close menu" onClick={() => setMobileNav(false)} /> : null}
