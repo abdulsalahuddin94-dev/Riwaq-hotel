@@ -18,7 +18,7 @@ import {
 } from "recharts";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { wingLabel, fmtTime, inspectionPoints, property, type Room, type RoomStatus, statusMeta } from "@/lib/demo-data";
+import { wingLabel, fmtTime, property, type Room, type RoomStatus, statusMeta } from "@/lib/demo-data";
 import { activeMinutes, demoNow, displayStatus, type HmsState, stdMinutes, useHms } from "@/lib/hms-store";
 import { cn } from "@/lib/utils";
 import { buildReport, downloadCsv, type ReportKey, ReportPreviewDialog } from "./desktop-dialogs";
@@ -36,7 +36,7 @@ const C = {
 };
 const STATUS_HEX: Record<string, string> = {
   Ready: "#3f7f55",
-  Inspect: "#3e6a8a",
+  "AI check": "#3e6a8a",
   Cleaning: "#d08a3a",
   Dirty: "#b5452a",
   Occupied: "#a99a86",
@@ -68,7 +68,7 @@ function history(days: Period, floor: string, today: { cleaned: number; avgMin: 
       day: new Date(base - i * 86400000).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" }),
       cleaned: Math.round((44 + r1 * 12) * weekend * share),
       avgMin: Math.round((26 + r2 * 7) * 10) / 10,
-      pass: Math.round((87 + r3 * 10) * 10) / 10,
+      pass: Math.round((97 + r3 * 3) * 10) / 10,
       ready: Math.round((29 + r1 * 10) * share),
     });
   }
@@ -84,7 +84,7 @@ function derive(s: HmsState, floor: string, period: Period) {
 
   const groups: [string, RoomStatus[]][] = [
     ["Ready", ["READY"]],
-    ["Inspect", ["AWAITING_INSPECTION"]],
+    ["AI check", ["AWAITING_INSPECTION"]],
     ["Cleaning", ["CLEANING"]],
     ["Dirty", ["DIRTY"]],
     ["Occupied", ["OCCUPIED"]],
@@ -141,19 +141,22 @@ function derive(s: HmsState, floor: string, period: Period) {
   const doneItems = completed.reduce((a, r) => a + Object.values(r.items).filter((x) => x.status === "DONE").length, 0);
   const compliance = totalItems ? Math.round((doneItems / totalItems) * 1000) / 10 : 0;
 
-  const failCounts = new Map<string, number>();
-  for (const ins of inspections.filter((i) => i.result === "FAILED")) for (const f of ins.failed) failCounts.set(f, (failCounts.get(f) ?? 0) + 1);
-  const failedPoints = Array.from(failCounts.entries())
-    .map(([id, count]) => ({ label: inspectionPoints.find((p) => p.id === id)?.label ?? id, count }))
-    .sort((a, b) => b.count - a.count)
-    .slice(0, 6);
+  const aiScores = s.staff
+    .filter((p) => p.active !== false && p.role === "ATTENDANT")
+    .map((a) => {
+      const ins = rooms.filter((r) => r.attendant === a.id).flatMap((r) => r.inspections);
+      return { label: a.name, score: ins.length ? Math.round((ins.reduce((sum, i) => sum + i.score, 0) / ins.length) * 10) / 10 : 0, rooms: ins.length };
+    })
+    .filter((x) => x.rooms > 0)
+    .sort((x, y) => y.score - x.score);
+  const aiAvg = inspections.length ? Math.round((inspections.reduce((sum, i) => sum + i.score, 0) / inspections.length) * 10) / 10 : 0;
 
   const avgToday = completed.length ? Math.round((completed.reduce((a, r) => a + (activeMinutes(s, r) ?? 0), 0) / completed.length) * 10) / 10 : 0;
   const readyNow = statusRows[0]?.count ?? 0;
   const trend = history(period, floor, { cleaned: completed.length, avgMin: avgToday, pass: passToday, ready: readyNow });
   const signals = rooms.filter((r) => r.anomalies.length).length;
 
-  return { rooms, statusRows, hourly, attendants, stdAvg, passToday, skipped, compliance, failedPoints, avgToday, readyNow, trend, signals, completed, inspections, now };
+  return { rooms, statusRows, hourly, attendants, stdAvg, passToday, skipped, compliance, aiScores, aiAvg, avgToday, readyNow, trend, signals, completed, inspections, now };
 }
 
 /* ───────────── Export helpers ───────────── */
@@ -351,7 +354,7 @@ export function ReportsContent() {
         <StatTile label="Ready for check-in" value={`${d.readyNow}`} delta={delta("ready", d.readyNow)} goodWhenUp trend={d.trend} k="ready" />
         <StatTile label="Rooms cleaned today" value={`${d.completed.length}`} delta={delta("cleaned", d.completed.length)} goodWhenUp trend={d.trend} k="cleaned" />
         <StatTile label="Avg. clean time" value={`${d.avgToday} min`} delta={delta("avgMin", d.avgToday)} goodWhenUp={false} trend={d.trend} k="avgMin" />
-        <StatTile label="First-time pass rate" value={`${d.passToday}%`} delta={delta("pass", d.passToday)} goodWhenUp trend={d.trend} k="pass" />
+        <StatTile label="AI inspection pass rate" value={`${d.passToday}%`} delta={delta("pass", d.passToday)} goodWhenUp trend={d.trend} k="pass" />
         <article className="stat-tile stat-tile-plain">
           <span className="stat-label">Checklist items done</span>
           <strong className="stat-value">{d.compliance}%</strong>
@@ -441,15 +444,15 @@ export function ReportsContent() {
 
         <ChartCard
           className="span-6"
-          title="First-time inspection pass rate"
-          insight={`Today ${d.passToday}% · target ${s.settings.passScore}% · best day ${bestDay?.day} at ${bestDay?.pass}%`}
+          title="AI inspection pass rate"
+          insight={`Today ${d.passToday}% on the first photo · target ${s.settings.passScore}% · best day ${bestDay?.day} at ${bestDay?.pass}%`}
           table={{ columns: ["Day", "Pass rate %"], rows: d.trend.map((t) => [t.day, t.pass]) }}
         >
           <ResponsiveContainer width="100%" height={240}>
             <LineChart data={d.trend} margin={{ top: 16, right: 16, bottom: 0, left: -12 }}>
               <CartesianGrid vertical={false} stroke={C.grid} />
               <XAxis dataKey="day" tick={AXIS} axisLine={false} tickLine={false} interval="preserveStartEnd" minTickGap={24} />
-              <YAxis domain={[80, 100]} ticks={[80, 85, 90, 95, 100]} tick={AXIS} axisLine={false} tickLine={false} unit="%" />
+              <YAxis domain={[85, 100]} ticks={[85, 90, 95, 100]} tick={AXIS} axisLine={false} tickLine={false} unit="%" />
               <Tooltip cursor={{ stroke: C.muted, strokeWidth: 1 }} content={<ChartTip name="Pass rate" unit="%" />} />
               <ReferenceLine y={s.settings.passScore} stroke={C.target} strokeWidth={1.5} label={{ value: `Target ${s.settings.passScore}%`, position: "insideBottomRight", fill: C.target, fontSize: 11 }} />
               <Line isAnimationActive={false} type="monotone" dataKey="pass" stroke={C.data} strokeWidth={2} dot={false} activeDot={{ r: 5, stroke: "#fff", strokeWidth: 2 }} />
@@ -495,18 +498,18 @@ export function ReportsContent() {
 
         <ChartCard
           className="span-6"
-          title="Top failed inspection points"
-          insight={d.failedPoints[0] ? `"${d.failedPoints[0].label}" failed most often — ${d.failedPoints[0].count}×` : "No failed inspections today"}
-          table={{ columns: ["Inspection point", "Failures"], rows: d.failedPoints.map((x) => [x.label, x.count]) }}
-          empty={!d.failedPoints.length}
+          title="AI inspection score by attendant"
+          insight={d.aiScores[0] ? `Average ${d.aiAvg}/100 across ${d.inspections.length} rooms · highest ${d.aiScores[0].label} at ${d.aiScores[0].score}` : "No AI inspections yet today"}
+          table={{ columns: ["Attendant", "Avg AI score", "Rooms inspected"], rows: d.aiScores.map((x) => [x.label, x.score, x.rooms]) }}
+          empty={!d.aiScores.length}
         >
-          <ResponsiveContainer width="100%" height={Math.max(160, d.failedPoints.length * 36 + 20)}>
-            <BarChart data={d.failedPoints} layout="vertical" margin={{ top: 4, right: 32, bottom: 0, left: 4 }}>
-              <XAxis type="number" hide allowDecimals={false} />
-              <YAxis type="category" dataKey="label" tick={{ ...AXIS, fill: C.ink }} axisLine={false} tickLine={false} width={190} />
-              <Tooltip cursor={{ fill: C.dataSoft }} content={<ChartTip name="Failures" />} />
-              <Bar isAnimationActive={false} dataKey="count" fill={C.data} radius={[0, 4, 4, 0]} maxBarSize={18}>
-                <LabelList dataKey="count" position="right" fill={C.ink} fontSize={11} />
+          <ResponsiveContainer width="100%" height={Math.max(160, d.aiScores.length * 36 + 20)}>
+            <BarChart data={d.aiScores} layout="vertical" margin={{ top: 4, right: 40, bottom: 0, left: 4 }}>
+              <XAxis type="number" hide domain={[80, 100]} />
+              <YAxis type="category" dataKey="label" tick={{ ...AXIS, fill: C.ink }} axisLine={false} tickLine={false} width={150} />
+              <Tooltip cursor={{ fill: C.dataSoft }} content={<ChartTip name="Avg AI score" />} />
+              <Bar isAnimationActive={false} dataKey="score" fill={C.data} radius={[0, 4, 4, 0]} maxBarSize={18}>
+                <LabelList dataKey="score" position="right" fill={C.ink} fontSize={11} />
               </Bar>
             </BarChart>
           </ResponsiveContainer>
@@ -521,10 +524,10 @@ export function ReportsContent() {
           </header>
           <ul className="export-list">
             {([
-              ["status", "Daily Room Status", "Lifecycle, readiness, attendant, inspector, duration"],
-              ["performance", "Attendant Performance", "Credits, average time, pass rate, signals"],
+              ["status", "Daily Room Status", "Lifecycle, readiness, attendant, AI score, duration"],
+              ["performance", "Attendant Performance", "Credits, average time, AI score, signals"],
               ["compliance", "Checklist Compliance", "Every item: done, skipped, photo evidence"],
-              ["failures", "Inspection Failures", "Failed points, notes, who re-cleaned"],
+              ["ai", "AI Inspections", "Every room's AI score, points passed and who took the photo"],
             ] as [ReportKey, string, string][]).map(([key, title, copy]) => (
               <li key={key}>
                 <div>

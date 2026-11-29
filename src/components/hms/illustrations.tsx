@@ -406,7 +406,6 @@ const looks: Record<string, { look: Look; skin: number; tint: string }> = {
 const skins = ["#F4D3B3", "#E6B88E", "#C99467", "#A06B45", "#7C5034"];
 const uniform: Record<Staff["role"], string> = {
   ATTENDANT: C.teal,
-  SUPERVISOR: C.wood,
   MANAGER: "#2E3A4F",
   FRONT_DESK: "#6B3F4C",
   ENGINEER: "#3E5468",
@@ -445,12 +444,11 @@ function IllustratedAvatar({ staff, className }: { staff: Pick<Staff, "id" | "ro
       <clipPath id={`clip-${staff.id}`}><circle cx="32" cy="32" r="32" /></clipPath>
       <g clipPath={`url(#clip-${staff.id})`}>
         {l.look === "long" ? <path d="M17 30c0-12 7-18 15-18s15 6 15 18v20H17Z" fill={hair} /> : null}
-        {l.look === "hijab" ? <path d="M14 64V36c0-13 8-22 18-22s18 9 18 22v28Z" fill={staff.role === "SUPERVISOR" ? C.brassDeep : "#4E5B6E"} /> : null}
+        {l.look === "hijab" ? <path d="M14 64V36c0-13 8-22 18-22s18 9 18 22v28Z" fill="#4E5B6E" /> : null}
         {l.look === "ghutra" ? <path d="M15 58V31c0-12 8-19 17-19s17 7 17 19v27Z" fill="#FBFAF6" /> : null}
         {/* shoulders */}
         <path d="M8 64c2-11 11-17 24-17s22 6 24 17Z" fill={cloth} />
         {staff.role === "ATTENDANT" ? <path d="M26 48l6 7 6-7" fill="none" stroke={C.plaster} strokeWidth="2.2" /> : null}
-        {staff.role === "SUPERVISOR" ? <circle cx="43" cy="55" r="2.6" fill={C.brass} /> : null}
         {staff.role === "ENGINEER" ? <path d="M18 54h28" stroke="#F2B544" strokeWidth="3" /> : null}
         <rect x="28" y="40" width="8" height="9" rx="3" fill={skin} />
         <ellipse cx="32" cy="31" rx="11" ry="12.5" fill={skin} />
@@ -461,7 +459,7 @@ function IllustratedAvatar({ staff, className }: { staff: Pick<Staff, "id" | "ro
         {l.look === "short" || l.look === "moustache" ? <path d="M21 28c0-8 5-12 11-12s11 4 11 12c-2-3-6-5-11-5s-9 2-11 5Z" fill={hair} /> : null}
         {l.look === "moustache" ? <path d="M27 36.5c2-1.6 4-1.6 5 0 1-1.6 3-1.6 5 0" fill="none" stroke={hair} strokeWidth="1.8" strokeLinecap="round" /> : null}
         {l.look === "curly" ? <g fill={hair}>{[[23, 22], [28, 18], [34, 17], [40, 20], [43, 26], [21, 28]].map(([x, y]) => <circle key={`${x}${y}`} cx={x} cy={y} r="5" />)}</g> : null}
-        {l.look === "hijab" ? <path d="M20 30c0-9 5-15 12-15s12 6 12 15c-2-4-6-7-12-7s-10 3-12 7Z" fill={staff.role === "SUPERVISOR" ? C.brassDeep : "#4E5B6E"} /> : null}
+        {l.look === "hijab" ? <path d="M20 30c0-9 5-15 12-15s12 6 12 15c-2-4-6-7-12-7s-10 3-12 7Z" fill="#4E5B6E" /> : null}
         {l.look === "ghutra" ? <><path d="M19 30c0-10 6-15 13-15s13 5 13 15c-3-3-8-5-13-5s-10 2-13 5Z" fill="#FBFAF6" /><path d="M20 22.5c4-2.5 8-3.5 12-3.5s8 1 12 3.5" fill="none" stroke={C.ink} strokeWidth="2.2" /><path d="M28 37c2 1 6 1 8 0" stroke={hair} strokeWidth="2" fill="none" strokeLinecap="round" opacity=".7" /></> : null}
         {l.look === "hardhat" ? <><path d="M20 26c0-7 5-12 12-12s12 5 12 12Z" fill="#F2B544" /><rect x="18" y="25" width="28" height="3.5" rx="1.5" fill="#D99A25" /><path d="M32 14v12" stroke="#D99A25" strokeWidth="2" /></> : null}
         {/* face */}
@@ -475,10 +473,10 @@ function IllustratedAvatar({ staff, className }: { staff: Pick<Staff, "id" | "ro
 
 /* ───────────────────────── Role pictures (mobile sign-in) ───────────────────────── */
 
-export function RoleArt({ role, className }: { role: "ATTENDANT" | "SUPERVISOR" | "ENGINEER"; className?: string }) {
+export function RoleArt({ role, className }: { role: "ATTENDANT" | "ENGINEER"; className?: string }) {
   return (
     <svg className={className} viewBox="0 0 96 96" aria-hidden="true">
-      <circle cx="48" cy="50" r="42" fill={role === "ATTENDANT" ? "#E3EEEC" : role === "SUPERVISOR" ? "#F3E7CF" : "#E3E9EF"} />
+      <circle cx="48" cy="50" r="42" fill={role === "ATTENDANT" ? "#E3EEEC" : "#E3E9EF"} />
       {role === "ATTENDANT" ? (
         <g>
           {/* folded towels */}
@@ -493,21 +491,6 @@ export function RoleArt({ role, className }: { role: "ATTENDANT" | "SUPERVISOR" 
           <rect x="65" y="52" width="10" height="8" rx="1.5" fill={C.plaster} />
           <Sparkle x={30} y={26} s={5} />
           <Sparkle x={84} y={30} s={3.5} />
-        </g>
-      ) : role === "SUPERVISOR" ? (
-        <g>
-          <rect x="26" y="22" width="44" height="56" rx="5" fill={C.wood} />
-          <rect x="30" y="28" width="36" height="46" rx="2" fill={C.linen} />
-          <rect x="38" y="18" width="20" height="9" rx="3" fill={C.brassDeep} />
-          {[38, 50, 62].map((y, i) => (
-            <g key={y}>
-              <rect x="34" y={y - 4} width="8" height="8" rx="2" fill={i < 2 ? "#3F7F55" : "#fff"} stroke={i < 2 ? "none" : C.mudLight} />
-              {i < 2 ? <path d={`M35.5 ${y}l2 2 3.5-4`} stroke="#fff" strokeWidth="1.6" fill="none" /> : null}
-              <rect x="46" y={y - 1.5} width="16" height="3" rx="1.5" fill={C.mudPale} />
-            </g>
-          ))}
-          <circle cx="70" cy="72" r="11" fill={C.brass} />
-          <path d="M65 72l3.5 3.5 6.5-7" stroke="#fff" strokeWidth="2.4" fill="none" strokeLinecap="round" />
         </g>
       ) : (
         <g>

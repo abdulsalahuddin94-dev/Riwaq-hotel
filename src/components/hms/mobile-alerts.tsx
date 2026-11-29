@@ -1,5 +1,5 @@
 import { guestRequestLabel, personaStaff } from "@/lib/demo-data";
-import { demoNow, escalations, hms, lastInspection, useHms } from "@/lib/hms-store";
+import { demoNow, hms, lastInspection, useHms } from "@/lib/hms-store";
 import { useMobileT } from "@/lib/mobile-i18n";
 
 export type MobileAlert = {
@@ -37,21 +37,9 @@ export function useMobileAlerts(): MobileAlert[] {
     }
   }
 
-  if (persona === "Supervisor") {
-    const me = s.staff.find((p) => p.id === personaStaff.Supervisor);
-    const floors = me?.floors ?? [1, 2, 3];
-    for (const r of s.rooms.filter((x) => x.hk === "CLEAN" && floors.includes(x.floor))) {
-      const left = r.completedAt !== undefined ? r.completedAt + s.settings.queueSlaMin - now : 0;
-      alerts.push({
-        id: `insp-${r.number}`,
-        title: r.queue ? t(`⚡ Queue room · Room ${r.number}`, `⚡ ضيف ينتظر · غرفة ${r.number}`) : t(`Ready to inspect · Room ${r.number}`, `جاهزة للفحص · غرفة ${r.number}`),
-        detail: r.queue
-          ? t(`${r.queue.guest} waiting · ${left > 0 ? `${left} min left on SLA` : `SLA breached ${-left} min ago`}`, `${tr.guest(r.queue.guest)} ينتظر · ${left > 0 ? `باقي ${left} د على المهلة` : `تجاوز المهلة منذ ${-left} د`}`)
-          : t(`Marked clean at ${tr.time(r.completedAt)}`, `نظيفة منذ ${tr.time(r.completedAt)}`),
-        tone: r.queue ? (left > 0 ? "warning" : "error") : "info",
-        link: { to: "/m/inspections/$roomId", params: { roomId: r.number } },
-      });
-    }
+  // Guest requests from reception go straight to the room attendant (no supervisor since 2026-11-29).
+  if (persona === "Attendant") {
+    const me = personaStaff.Attendant;
     const reqTitle: Record<string, [string, string]> = {
       towels: ["Extra towels", "مناشف إضافية"],
       amenities: ["Amenities", "مستلزمات"],
@@ -59,7 +47,7 @@ export function useMobileAlerts(): MobileAlert[] {
       housekeeping: ["Extra housekeeping", "تنظيف إضافي"],
       other: ["Request", "طلب"],
     };
-    for (const q of s.requests.filter((x) => (x.status === "pending" || x.status === "acknowledged") && floors.includes(Number(x.room[0])))) {
+    for (const q of s.requests.filter((x) => (x.status === "pending" || x.status === "acknowledged") && x.assignedTo === me)) {
       const [en, ar] = reqTitle[q.type] ?? [guestRequestLabel[q.type], "طلب"];
       const pending = q.status === "pending";
       alerts.push({
@@ -69,15 +57,9 @@ export function useMobileAlerts(): MobileAlert[] {
         tone: q.urgent || (pending && now - q.requestedAt > 15) ? "warning" : "info",
         link: { to: "/m/rooms/$roomId", params: { roomId: q.room } },
         action: pending
-          ? { label: t("On my way", "في الطريق"), run: () => hms.setRequestStatus(q.id, "acknowledged", personaStaff.Supervisor) }
-          : { label: t("Done", "تم"), run: () => hms.setRequestStatus(q.id, "completed", personaStaff.Supervisor) },
+          ? { label: t("On my way", "في الطريق"), run: () => hms.setRequestStatus(q.id, "acknowledged", me) }
+          : { label: t("Done", "تم"), run: () => hms.setRequestStatus(q.id, "completed", me) },
       });
-    }
-    for (const w of s.workOrders.filter((x) => x.state === "RESOLVED")) {
-      alerts.push({ id: `wo-${w.id}`, title: t(`Verify repair · Room ${w.room}`, `تأكيد الإصلاح · غرفة ${w.room}`), detail: t(`${w.id} resolved: ${w.resolution ?? "fixed"} — release the block from Floor board`, `${w.id} تم إصلاحه: ${w.resolution ?? "تم"} — فك الحجز من شاشة الأجنحة`), tone: "info", link: { to: "/m/floor" } });
-    }
-    for (const e of escalations(s).filter((x) => x.kind === "DND_WELFARE")) {
-      alerts.push({ id: e.id, title: t(e.title, `عدم إزعاج طويل · غرفة ${e.room}`), detail: t(e.detail, `عدم إزعاج مستمر · مطلوب الاطمئنان على الضيف`), tone: "dnd", link: { to: "/m/floor" } });
     }
   }
 

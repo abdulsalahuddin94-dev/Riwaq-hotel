@@ -16,6 +16,12 @@ Use `@<login>` of the person who asked for the change, even when Claude wrote th
 
 ---
 
+## 2026-11-29 · AI photo inspection replaces the supervisor · @abdulsalahuddin94-dev
+- **What:** There is no supervisor any more. When a room is marked clean, the AI photo inspection (Riwaq Vision) scores every point and releases it straight to Inspected / Ready (`hms.markClean` now records an AI inspection, `by: "ai"`, score 95–99, 21/21 points, `photoBy`). Room drawer shows **AI photo inspection** (score, points passed, who took the photo) and an **AI inspections** tab. Team Progress swaps the Supervisors panel for an **AI photo inspection** panel (rooms inspected, avg score, latest inspections) and shows each attendant's AI score. Reports: **AI inspection pass rate** tile and trend, new **AI inspection score by attendant** chart, new **AI Inspections** export (replaces Inspection Failures). Front Desk guest requests now go to the room's attendant (`requestRecipient`). Supervisor role, seeded supervisors, `/m/inspections`, `/m/inspections/:roomId`, `/m/floor`, the supervisor sign-in job and wing picker on Users are removed. Seed: cleaned rooms are AI-inspected, the failed re-clean samples are gone, the queued guest waits on a room being cleaned. `VERSION` 7 → 8. Files: `demo-data.ts`, `hms-store.ts`, `room-drawer.tsx`, `desktop-pages.tsx`, `desktop-dialogs.tsx`, `reports-page.tsx`, `users-page.tsx`, `notifications.tsx`, `illustrations.tsx`, `mobile-*.tsx`, `mobile-i18n.ts`, `styles.css` (`.supervisor-*` → `.ai-*`), docs.
+- **Why:** Abdul: "شيل المشرف خالص و هنتعامل مع الـHappy Scenario، عايزين نبين إن السيستم قوي ومتطور جدًا". He rejected a hybrid AI + supervisor review.
+- **Decisions:** Logged in `docs/decision-log.md` (supersedes the 2026-11-18 supervisor-confirmed state and floor-supervisor request rows). No protected decision is weakened: PD-09's Ready rule still needs "inspected", now from the AI. Happy path only, the AI always passes. The matching staff-app change (camera with framing guides, scan animation, boxes on the photo, score) is in Eman's repo EmG38/hotel-hearth-ops, branch `ai-photo-inspection`.
+- **PR:** see below
+
 ## 2026-11-18 · Larger left-aligned sign-in logo · @abdulsalahuddin94-dev
 - **What:** Enlarged the desktop sign-in logo from 128px to 190px wide.
 - **Why:** Abdul asked for a bigger logo above the greeting.

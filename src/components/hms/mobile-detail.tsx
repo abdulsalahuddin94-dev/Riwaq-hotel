@@ -162,11 +162,11 @@ export function MobileRoomDetailPage({ roomId }: { roomId: string }) {
         </Link>
       </Button>
     );
-  else footer = <Button variant="hmsSecondary" size="hmsXl" disabled><CheckCircle2 aria-hidden="true" /> {room.hk === "CLEAN" ? t("Waiting for inspection", "بانتظار الفحص") : t("Done · inspected", "انتهت · تم فحصها")}</Button>;
+  else footer = <Button variant="hmsSecondary" size="hmsXl" disabled><CheckCircle2 aria-hidden="true" /> {room.hk === "CLEAN" ? t("AI inspection running", "الفحص الذكي جارٍ") : t("Done · inspected by AI", "انتهت · فُحصت بالذكاء الاصطناعي")}</Button>;
 
   return (
     <MobileShell title={t(`Room ${room.number}`, `غرفة ${room.number}`)} immersive footer={footer}>
-      <RoomHero room={room} status={status} back={{ to: persona === "Supervisor" ? "/m/floor" : "/m/rooms", label: persona === "Supervisor" ? t("Wings", "الأجنحة") : t("My Rooms", "غرفي") }} />
+      <RoomHero room={room} status={status} back={{ to: "/m/rooms", label: t("My Rooms", "غرفي") }} />
       <div className="room-body">
       <HeritageNotice room={room} />
 
@@ -269,7 +269,7 @@ export function MobileRoomDetailPage({ roomId }: { roomId: string }) {
             disabled={!photo || !text.trim()}
             onClick={() => {
               hms.reportIncident(room.number, actor, sheet === "found" ? "LOST_FOUND" : "DAMAGE", text.trim());
-              toast.success(sheet === "found" ? t("Found item logged — supervisor notified", "سُجّلت المفقودات — تم إبلاغ المشرفة") : t("Damage reported — front desk & manager alerted", "تم الإبلاغ عن التلف — أُبلغ الاستقبال والمدير"), { duration: 3000 });
+              toast.success(sheet === "found" ? t("Found item logged — manager notified", "سُجّلت المفقودات — تم إبلاغ المديرة") : t("Damage reported — front desk & manager alerted", "تم الإبلاغ عن التلف — أُبلغ الاستقبال والمدير"), { duration: 3000 });
               setSheet(null);
             }}
           >
@@ -408,14 +408,14 @@ export function MobileChecklistPage({ roomId }: { roomId: string }) {
             <div><dt>{t("Photos", "صور")}</dt><dd>{Object.values(room.items).filter((x) => x.photo).length}</dd></div>
             <div><dt>{t("Time", "الوقت")}</dt><dd>{tr.duration(minutes)}</dd></div>
           </dl>
-          <p className="m-muted">{t("Your supervisor will be notified to inspect the room.", "سيتم إبلاغ مشرفتك لفحص الغرفة.")}</p>
+          <p className="m-muted">{t("Your room photo is checked by AI inspection and the room is released right away.", "يفحص الذكاء الاصطناعي صورة الغرفة وتُعتمد الغرفة فورًا.")}</p>
           <Button
             variant="hmsPrimary"
             size="hmsXl"
             onClick={() => {
               hms.markClean(room.number, actor);
               setConfirm(false);
-              toast.success(t(`Room ${room.number} marked clean — supervisor notified`, `الغرفة ${room.number} نظيفة — تم إبلاغ المشرفة`), { duration: 3000 });
+              toast.success(t(`Room ${room.number} inspected by AI — ready for guests`, `الغرفة ${room.number} فُحصت بالذكاء الاصطناعي — جاهزة للضيوف`), { duration: 3000 });
               void navigate({ to: "/m/rooms" });
             }}
           >
@@ -423,137 +423,6 @@ export function MobileChecklistPage({ roomId }: { roomId: string }) {
           </Button>
         </div>
       </MobileSheet>
-    </MobileShell>
-  );
-}
-
-/* ───────────── Inspection form (M-07) ───────────── */
-
-export function MobileInspectionFormPage({ roomId }: { roomId: string }) {
-  const s = useHms();
-  const navigate = useNavigate();
-  const tr = useMobileT();
-  const { t } = tr;
-  const nameOf = (id: string | null | undefined) => tr.person(staffById(s, id)?.name);
-  const actor = personaStaff.Supervisor;
-  const room = s.rooms.find((r) => r.number === roomId);
-  const [results, setResults] = useState<Record<string, boolean>>({});
-  const [rejectOpen, setRejectOpen] = useState(false);
-  const [attendantOpen, setAttendantOpen] = useState(false);
-  const [note, setNote] = useState("");
-  const [photo, setPhoto] = useState(false);
-  const [camera, setCamera] = useState(false);
-  if (!room) return <NotFound what={t(`Room ${roomId}`, `الغرفة ${roomId}`)} back="/m/inspections" />;
-
-  const answered = inspectionPoints.filter((p) => results[p.id] !== undefined).length;
-  const { score, criticalFail } = scoreInspection(results);
-  const anyFail = Object.values(results).includes(false);
-  const allAnswered = answered === inspectionPoints.length;
-  const canApprove = allAnswered && score >= s.settings.passScore && !criticalFail;
-  const zones = Array.from(new Set(inspectionPoints.map((p) => p.zone)));
-  const list = checklistFor(s, room);
-  const progress = checklistProgress(s, room);
-
-  if (room.hk !== "CLEAN") {
-    return (
-      <MobileShell title={t(`Inspect ${room.number}`, `فحص ${room.number}`)} back={{ to: "/m/inspections", label: t("Queue", "القائمة") }}>
-        <EmptyState title={room.hk === "INSPECTED" ? t("Already inspected ✔", "تم فحصها ✔") : t("This room hasn't been marked clean yet", "لم تُعلَّم هذه الغرفة نظيفة بعد")} />
-      </MobileShell>
-    );
-  }
-
-  const footer = (
-    <div className="m-footer-split">
-      <Button variant="hmsSecondary" size="hmsXl" disabled={!anyFail} onClick={() => setRejectOpen(true)}><X aria-hidden="true" /> {t("Reject", "رفض")}</Button>
-      <Button
-        variant="hmsPrimary"
-        size="hmsXl"
-        disabled={!canApprove}
-        onClick={() => {
-          hms.submitInspection(room.number, actor, results);
-          toast.success(t(`Room ${room.number} approved · ${score}% — READY for front desk`, `اعتُمدت الغرفة ${room.number} · ${score}% — جاهزة للاستقبال`), { duration: 3000 });
-          void navigate({ to: "/m/inspections" });
-        }}
-      >
-        <Check aria-hidden="true" /> {t("Approve", "اعتماد")}
-      </Button>
-    </div>
-  );
-
-  return (
-    <MobileShell title={t(`Inspect ${room.number}`, `فحص ${room.number}`)} subtitle={`${tr.roomType(room.type)} · ${tr.wing(room.floor)}`} back={{ to: "/m/inspections", label: t("Queue", "القائمة") }} footer={footer}>
-      <MobileDetailPhoto type={room.type} title={<>{t("Room", "غرفة")} <bdi>{room.number}</bdi></>} subtitle={`${tr.roomType(room.type)} · ${tr.wing(room.floor)}`} />
-      <HeritageNotice room={room} compact />
-      <button type="button" className="m-attendant-card" onClick={() => setAttendantOpen(true)}>
-        <div>
-          <strong>{nameOf(room.attendant)}</strong>
-          <span>{tr.duration(activeMinutes(s, room))} · {progress.done}/{progress.total} {t("items", "بند")} · {Object.values(room.items).filter((x) => x.photo).length} {t("photos", "صور")}</span>
-        </div>
-        <span className="m-link">{t("View checklist", "عرض القائمة")}</span>
-      </button>
-      {room.queue ? <p className="m-note m-note-warn">⚡ {t(`${room.queue.guest} is waiting — approve as soon as it passes.`, `${tr.guest(room.queue.guest)} ينتظر — اعتمدها فور اجتيازها.`)}</p> : null}
-
-      <div className={cn("m-score", allAnswered && (canApprove ? "m-score-pass" : "m-score-fail"))}>
-        <div><strong>{answered ? `${score}%` : "—"}</strong><span>{t(`${answered}/${inspectionPoints.length} checked · pass ≥ ${s.settings.passScore}%`, `${answered}/${inspectionPoints.length} تم · النجاح ≥ ${s.settings.passScore}%`)}{criticalFail ? t(" · critical fail", " · فشل حرج") : ""}</span></div>
-        <Button variant="hmsGhost" size="hmsSm" onClick={() => setResults(Object.fromEntries(inspectionPoints.map((p) => [p.id, results[p.id] ?? true])))}>{t("Pass remaining", "اعتماد الباقي")}</Button>
-      </div>
-
-      {zones.map((zone) => (
-        <section className="m-zone" key={zone}>
-          <h2>{tr.inspectionZone(zone)}</h2>
-          {inspectionPoints
-            .filter((p) => p.zone === zone)
-            .map((p) => (
-              <div className={cn("m-point", results[p.id] === false && "m-point-fail")} key={p.id}>
-                <span>
-                  {tr.point(p.id)}
-                  <small>{p.critical ? <em className="tag-critical">{t("Critical", "حرج")}</em> : null} {t("weight", "الوزن")} {p.weight}</small>
-                </span>
-                <div className="m-passfail">
-                  <button type="button" className={cn(results[p.id] === true && "pass")} aria-pressed={results[p.id] === true} onClick={() => setResults({ ...results, [p.id]: true })} aria-label={`${t("Pass", "ناجح")} ${tr.point(p.id)}`}><Check aria-hidden="true" /></button>
-                  <button type="button" className={cn(results[p.id] === false && "fail")} aria-pressed={results[p.id] === false} onClick={() => setResults({ ...results, [p.id]: false })} aria-label={`${t("Fail", "راسب")} ${tr.point(p.id)}`}><X aria-hidden="true" /></button>
-                </div>
-              </div>
-            ))}
-        </section>
-      ))}
-
-      <MobileSheet open={attendantOpen} onClose={() => setAttendantOpen(false)} title={t(`${nameOf(room.attendant)}'s checklist`, `قائمة ${nameOf(room.attendant)}`)}>
-        <div className="m-sheet-list">
-          {list.map((it) => {
-            const res = room.items[it.id];
-            return (
-              <div key={it.id} className={cn("m-mini-check", !res && "missing")}>
-                {res?.status === "DONE" ? <CheckCircle2 aria-hidden="true" /> : res?.status === "SKIPPED" ? <CircleSlash aria-hidden="true" /> : <Circle aria-hidden="true" />}
-                <span>{tr.item(it)}{res?.skipReason ? ` · ${tr.reason(res.skipReason)}` : ""}</span>
-                {res?.photo ? <Camera aria-label={t("Photo", "صورة")} /> : null}
-                <time>{res ? tr.time(res.at) : ""}</time>
-              </div>
-            );
-          })}
-        </div>
-      </MobileSheet>
-
-      <MobileSheet open={rejectOpen} onClose={() => setRejectOpen(false)} title={t("Reject & send back", "رفض وإعادة")}>
-        <div className="m-sheet-stack">
-          <p><b>{inspectionPoints.filter((p) => results[p.id] === false).length}</b> {t("failed points · score", "نقاط راسبة · الدرجة")} {score}%</p>
-          <label className="m-field">{t("Note for the attendant", "ملاحظة للعاملة")}<textarea rows={2} value={note} onChange={(e) => setNote(e.target.value)} placeholder={t("e.g. hair on pillow, water marks on sink", "مثال: شعر على المخدة، آثار مياه على الحوض")} /></label>
-          <PhotoButton on={photo} onClick={() => setCamera(true)} t={t} />
-          <Button
-            variant="hmsPrimary"
-            size="hmsXl"
-            disabled={!photo || !note.trim()}
-            onClick={() => {
-              hms.submitInspection(room.number, actor, results, { note: note.trim(), photo: true });
-              toast.success(t(`Room ${room.number} sent back to ${nameOf(room.attendant)} for re-clean`, `أُعيدت الغرفة ${room.number} إلى ${nameOf(room.attendant)} لإعادة التنظيف`), { duration: 3000 });
-              void navigate({ to: "/m/inspections" });
-            }}
-          >
-            {t("Send re-clean", "إرسال لإعادة التنظيف")}
-          </Button>
-        </div>
-      </MobileSheet>
-      <CameraSheet open={camera} title={t("Photo of the issue", "صورة المشكلة")} onClose={() => setCamera(false)} onCapture={() => setPhoto(true)} />
     </MobileShell>
   );
 }
@@ -585,7 +454,7 @@ export function MobileWorkOrderDetailPage({ woId }: { woId: string }) {
     ) : wo.state === "IN_PROGRESS" ? (
       <Button variant="hmsPrimary" size="hmsXl" onClick={() => setResolveOpen(true)}><CheckCircle2 aria-hidden="true" /> {t("Resolve", "تم الإصلاح")}</Button>
     ) : (
-      <Button variant="hmsSecondary" size="hmsXl" disabled>{wo.state === "RESOLVED" ? t("Waiting for supervisor to verify", "بانتظار تحقق المشرفة") : t("Verified · room released", "تم التحقق · فُك حجز الغرفة")}</Button>
+      <Button variant="hmsSecondary" size="hmsXl" disabled>{wo.state === "RESOLVED" ? t("Waiting for manager to verify", "بانتظار تحقق المديرة") : t("Verified · room released", "تم التحقق · فُك حجز الغرفة")}</Button>
     );
 
   return (
@@ -605,7 +474,7 @@ export function MobileWorkOrderDetailPage({ woId }: { woId: string }) {
         <div><dt>{t("Assigned", "المُسند إليه")}</dt><dd>{nameOf(wo.assignee)}</dd></div>
         {wo.resolution ? <div><dt>{t("Resolution", "الإصلاح")}</dt><dd>{wo.resolution}</dd></div> : null}
       </dl>
-      <p className="m-muted">{t("The room stays blocked until a supervisor verifies your fix.", "تبقى الغرفة محجوزة حتى تتحقق المشرفة من الإصلاح.")}</p>
+      <p className="m-muted">{t("The room stays blocked until the manager verifies your fix.", "تبقى الغرفة محجوزة حتى تتحقق المديرة من الإصلاح.")}</p>
 
       <MobileSheet open={resolveOpen} onClose={() => setResolveOpen(false)} title={t("Resolve job", "إنهاء المهمة")}>
         <div className="m-sheet-stack">
@@ -619,7 +488,7 @@ export function MobileWorkOrderDetailPage({ woId }: { woId: string }) {
             onClick={() => {
               hms.woResolve(wo.id, actor, note.trim(), needsCleaning);
               setResolveOpen(false);
-              toast.success(t(`${wo.id} resolved — supervisor will verify`, `تم إصلاح ${wo.id} — ستتحقق المشرفة`), { duration: 3000 });
+              toast.success(t(`${wo.id} resolved — manager will verify`, `تم إصلاح ${wo.id} — ستتحقق المديرة`), { duration: 3000 });
             }}
           >
             {t("Submit fix", "إرسال الإصلاح")}

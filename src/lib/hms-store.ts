@@ -3,6 +3,8 @@ import { toast } from "sonner";
 import {
   type Anomaly,
   type AuditEvent,
+  AI_INSPECTOR_ID,
+  AI_INSPECTOR_NAME,
   buildSeed,
   DEMO_DATE,
   FOLLOW_UP_GRACE_MIN,
@@ -42,7 +44,7 @@ export type HmsState = SeedState & {
 };
 
 const STORAGE_KEY = "riwaq-demo-state-v1";
-const VERSION = 7;
+const VERSION = 8;
 
 function freshState(seededAt = 0): HmsState {
   const seed = buildSeed();
@@ -146,8 +148,23 @@ export function needsFollowUp(s: HmsState, res: Reservation) {
   return demoNow(s) >= (h ?? 0) * 60 + (m ?? 0) + FOLLOW_UP_GRACE_MIN;
 }
 
+/** Deterministic AI score per room (95–99): the happy path always passes confidently. */
+export function aiScore(number: string) {
+  let h = 0;
+  for (const ch of number) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  return 95 + (h % 5);
+}
+
+/** Who gets a guest request for a room: its assigned attendant, else the first active attendant. */
+export function requestRecipient(s: HmsState, number: string) {
+  const r = s.rooms.find((x) => x.number === number);
+  const active = (id: string | null | undefined) => s.staff.find((p) => p.id === id && p.active !== false && p.role === "ATTENDANT");
+  return active(r?.attendant) ?? s.staff.find((p) => p.active !== false && p.role === "ATTENDANT");
+}
+
 export function staffName(s: HmsState, id: string | null | undefined) {
   if (!id) return "System";
+  if (id === AI_INSPECTOR_ID) return AI_INSPECTOR_NAME;
   return s.staff.find((p) => p.id === id)?.name ?? id;
 }
 
@@ -187,7 +204,7 @@ export function notReadyReasons(s: HmsState, room: Room): string[] {
   if (room.dnd) reasons.push("Do Not Disturb");
   if (room.hk === "DIRTY") reasons.push("Not cleaned yet");
   if (room.hk === "IN_PROGRESS" || room.hk === "PAUSED") reasons.push(`Cleaning ${room.hk === "PAUSED" ? "paused" : "in progress"}`);
-  if (room.hk === "CLEAN" && s.settings.inspectionRequired) reasons.push("Waiting for supervisor inspection");
+  if (room.hk === "CLEAN" && s.settings.inspectionRequired) reasons.push("Waiting for the AI photo inspection");
   return reasons;
 }
 
@@ -411,6 +428,14 @@ export const hms = {
       const done = Object.values(r.items).filter((x) => x.status === "DONE").length;
       const skipped = Object.values(r.items).filter((x) => x.status === "SKIPPED").length;
       log(d, actor, number, "CLEAN_COMPLETED", `Marked clean · ${fmtDuration(minutes)} · ${done} done, ${skipped} skipped`);
+      // The housekeeper's room photo is the inspection: the AI scores every point and releases the room.
+      const score = aiScore(number);
+      r.inspections.push({ by: AI_INSPECTOR_ID, at: now, score, result: "PASSED", failed: [], photo: true, photoBy: actor, points: inspectionPoints.length });
+      r.hk = "INSPECTED";
+      log(d, AI_INSPECTOR_ID, number, "AI_INSPECTION_PASSED", `AI photo inspection passed · ${score}/100 · ${inspectionPoints.length}/${inspectionPoints.length} points`);
+      if (r.queue && r.occupancy === "VACANT" && !r.block) {
+        toast.success(`Room ${number} is READY for ${r.queue.guest}`, { duration: 5000 });
+      }
       result = { minutes, anomalies };
     });
     return result;
@@ -472,7 +497,7 @@ export const hms = {
     });
   },
 
-  /* ── Supervisor ── */
+  /* ── Inspection (AI photo check; kept for manual overrides) ── */
   submitInspection(number: string, actor: string, results: Record<string, boolean>, opts: { note?: string; photo?: boolean; remote?: boolean } = {}) {
     let passed = false;
     set((d) => {
@@ -662,7 +687,7 @@ export const hms = {
       wo.resolvedAt = demoNow(d);
       wo.resolution = resolution || "Fixed";
       wo.needsCleaning = needsCleaning;
-      log(d, actor, wo.room, "WO_RESOLVED", `${id} resolved · ${wo.resolution} · awaiting supervisor verification`);
+      log(d, actor, wo.room, "WO_RESOLVED", `${id} resolved · ${wo.resolution} · awaiting manager verification`);
     });
   },
 
@@ -777,16 +802,15 @@ export const hms = {
     });
   },
 
-  /** Reception sends a request to the floor supervisor of the room's wing. */
+  /** Reception sends a request to housekeeping: the room's own attendant, or the first active attendant on shift. */
   createRequest(input: { room: string; type: GuestRequest["type"]; note: string; urgent: boolean }, actor: string) {
     let id = "";
     set((d) => {
       const n = 105 + d.requests.length;
       id = `GR-${n}`;
-      const wing = Number(input.room[0]);
-      const sup = d.staff.find((p) => p.active !== false && p.role === "SUPERVISOR" && (p.floors ?? []).includes(wing));
-      d.requests.unshift({ id, ...input, requestedAt: demoNow(d), requestedBy: actor, status: "pending", assignedTo: sup?.id ?? null });
-      log(d, actor, input.room, "REQUEST_SENT", `${guestRequestLabel[input.type]} requested${input.note ? ` · ${input.note}` : ""}${sup ? ` · sent to ${sup.name}` : ""}`);
+      const to = requestRecipient(d, input.room);
+      d.requests.unshift({ id, ...input, requestedAt: demoNow(d), requestedBy: actor, status: "pending", assignedTo: to?.id ?? null });
+      log(d, actor, input.room, "REQUEST_SENT", `${guestRequestLabel[input.type]} requested${input.note ? ` · ${input.note}` : ""}${to ? ` · sent to ${to.name}` : ""}`);
     });
     return id;
   },
@@ -820,7 +844,7 @@ export const hms = {
       if (!p) return;
       Object.assign(p, patch);
       if (patch.name) p.initials = initialsOf(patch.name);
-      if (p.role !== "SUPERVISOR") p.floors = undefined;
+      p.floors = undefined;
       log(d, actor, undefined, "USER_UPDATED", `User updated · ${p.name}`);
     });
   },

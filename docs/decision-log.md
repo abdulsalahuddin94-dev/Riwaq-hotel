@@ -44,16 +44,17 @@ Format: newest at the bottom of each table. `By` is the GitHub login of the pers
 | 2026-11-18 | **No Settings page.** Removed from the sidebar; `/app/settings` redirects to the board; wing room counts show on Live Board wing headings. Supersedes the row above. | Read-only info isn't settings; credits and times are supervisor details. Abdul: "شيلها". | abdulsalahuddin94-dev | Decided |
 | 2026-11-18 | **No floating mobile switch.** The desktop/mobile FAB, Ctrl+M and the "Open the staff app" sign-in link are removed; `/m` routes stay reachable by URL. | Staff use Eman's mobile app; the dashboard shouldn't advertise a second staff app. | abdulsalahuddin94-dev | Decided |
 | 2026-11-18 | **Human staff portraits.** Staff without an uploaded photo show a randomuser.me portrait chosen like Eman's app, with an illustrated fallback. Supersedes "no stranger portraits" (PR #20). | Abdul asked for human avatars like Eman's app. | abdulsalahuddin94-dev | Decided |
+| 2026-11-29 | **No supervisor; AI photo inspection releases rooms.** The housekeeper finishes the checklist, takes one guided photo, and the AI (Riwaq Vision) checks every inspection point, scores the room /100 and marks it Inspected. The Supervisor role, its staff-app screens and the seeded supervisors are removed; guest requests go to the room's attendant; assignment, alerts and accountability signals sit with the manager. Room drawer, Team Progress and Reports show AI scores. Happy path only: the AI always passes confidently. Supersedes the 2026-11-18 "supervisor-confirmed state" and "requests to the floor supervisor" rows. | Owner wants to show the system as powerful and advanced; rejected a hybrid AI + supervisor review. The AI is scripted (prepared findings per room type), like the rest of the front-end demo (PD-06). | abdulsalahuddin94-dev | Decided |
 
 Room drawer photography (2026-11-12, Lovable for @abdulsalahuddin94-dev): distinct refined imagery for each requested wing, faded into the header. Preserve the existing fifth Courtyard Wing and all room-type assignments. Icons supplement short labels; VIP and other flags appear only when present in room data.
 
 Mobile visual refresh (2026-11-12, Lovable for @abdulsalahuddin94-dev): full-photo room cards, refined shift-summary photography, light labelled tab dock and masked-slot PIN keypad. The room photograph stays fixed within the app host as content scrolls over it; back is always reachable and the collapsed room name stays at the start edge. Preserves PD-01 through PD-09, including sign-in steps, languages, Android frame, hotel brand, client-only simulation and separate status dimensions. Desktop wing imagery is unchanged.
 
 ## Still OPEN (spec §25)
-Launch country and property · PMS provider · inspection and release authority · heritage SOP owner · BYOD policy · data retention and residency · SLA configuration · brand clearance for "Riwaq" · multi-property rollout · audio strategy · accessibility target.
+Launch country and property · PMS provider · inspection and release authority (demo: AI photo inspection, 2026-11-29) · heritage SOP owner · BYOD policy · data retention and residency · SLA configuration · brand clearance for "Riwaq" · multi-property rollout · audio strategy · accessibility target.
 
 ## Known gaps in the demo (to do next)
 - Desktop is English only. The staff app has full Arabic RTL behind a switch (PD-02); desktop Arabic is not done yet.
 - No simulated offline outbox yet. Sync states should follow spec §14 ("Saved locally", "Queued", "Received", …).
 - PMS confirmation is shown only as "not connected". A clearly labelled mock PMS acknowledgement could be added.
-- Independent-inspection rule: the demo does not yet block a supervisor from approving their own cleaning.
+- AI inspection is scripted: findings and scores are prepared per room type; a real build needs a vision model and a fail/re-clean path.

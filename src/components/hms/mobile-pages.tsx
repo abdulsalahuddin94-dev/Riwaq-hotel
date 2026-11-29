@@ -131,11 +131,8 @@ export function MobileMePage() {
     const mine = s.rooms.filter((r) => r.attendant === id);
     const done = mine.filter((r) => r.hk === "CLEAN" || r.hk === "INSPECTED");
     const ins = mine.flatMap((r) => r.inspections);
-    stats = [[`${done.length}/${mine.length}`, t("Rooms done", "غرف منتهية")], [mine.reduce((a, r) => a + roomCredits(r), 0).toFixed(1), t("Credits", "النقاط")], [ins.length ? `${Math.round((ins.filter((i) => i.result === "PASSED").length / ins.length) * 100)}%` : "—", t("Pass rate", "نسبة النجاح")]];
-  } else if (persona === "Supervisor") {
-    const mine = s.rooms.flatMap((r) => r.inspections).filter((i) => i.by === id);
-    const avg = mine.length ? Math.round(mine.reduce((a, i) => a + i.score, 0) / mine.length) : 0;
-    stats = [[String(mine.length), t("Inspected", "تم فحصها")], [String(mine.filter((i) => i.result === "FAILED").length), t("Rejected", "مرفوضة")], [mine.length ? `${avg}%` : "—", t("Avg. score", "متوسط الدرجة")]];
+    const avg = ins.length ? Math.round(ins.reduce((a, i) => a + i.score, 0) / ins.length) : null;
+    stats = [[`${done.length}/${mine.length}`, t("Rooms done", "غرف منتهية")], [mine.reduce((a, r) => a + roomCredits(r), 0).toFixed(1), t("Credits", "النقاط")], [avg === null ? "—" : `${avg}`, t("AI score", "درجة الفحص الذكي")]];
   } else {
     const mine = s.workOrders.filter((w) => w.assignee === id);
     stats = [[String(mine.filter((w) => ["RESOLVED", "VERIFIED"].includes(w.state)).length), t("Resolved", "تم حلها")], [String(mine.filter((w) => !["RESOLVED", "VERIFIED"].includes(w.state)).length), t("Open", "مفتوحة")], [String(mine.filter((w) => w.urgency === "P1").length), t("Urgent jobs", "مهام عاجلة")]];
@@ -156,135 +153,6 @@ export function MobileMePage() {
         <button type="button" onClick={() => { toast.success(t("Shift ended · see you tomorrow", "انتهت الوردية · نراك غدًا"), { duration: 2500 }); void navigate({ to: "/m/login" }); }}><LogOut aria-hidden="true" /> {t("End shift", "إنهاء الوردية")} <ChevronRight aria-hidden="true" /></button>
       </div>
       <PoweredByRiwaq />
-    </MobileShell>
-  );
-}
-
-/* ───────────── Supervisor: inspection queue ───────────── */
-
-export function MobileInspectionsPage() {
-  const s = useHms();
-  const tr = useMobileT();
-  const { t } = tr;
-  const me = s.staff.find((p) => p.id === personaStaff.Supervisor);
-  const [scope, setScope] = useState<"mine" | "all">("mine");
-  const now = demoNow(s);
-  const list = s.rooms
-    .filter((r) => r.hk === "CLEAN" && (scope === "all" || (me?.floors ?? []).includes(r.floor)))
-    .sort((a, b) => Number(!!b.queue) - Number(!!a.queue) || Number(!!b.vip) - Number(!!a.vip) || (a.completedAt ?? 0) - (b.completedAt ?? 0));
-  const queued = list.filter((r) => r.queue).length;
-  return (
-    <MobileShell title={t("Inspection Queue", "قائمة الفحص")}>
-      <div className="m-day-card">
-        <img src={photos.shiftSuite} alt="" className="m-day-art" />
-        <div><strong>{list.length} <small>{t("rooms awaiting inspection", "غرف بانتظار الفحص")}</small></strong><p className="mobile-summary-meta"><ShieldCheck aria-hidden="true" /> {t("Inspection Queue", "قائمة الفحص")} · {queued} {t("guest waiting", "ضيف ينتظر")}</p></div>
-      </div>
-      {queued ? <div className="mobile-callout"><Zap aria-hidden="true" /> {t(`${queued} queue room${queued > 1 ? "s" : ""} — guest waiting, inspect first.`, `${queued} غرفة عليها ضيف ينتظر — افحصها أولًا.`)}</div> : null}
-      <div className="m-chips">
-        <Button variant="hmsGhost" type="button" aria-pressed={scope === "mine"} className={cn("m-chip", scope === "mine" && "m-chip-on")} onClick={() => setScope("mine")}>{t("My wings", "أجنحتي")}</Button>
-        <Button variant="hmsGhost" type="button" aria-pressed={scope === "all"} className={cn("m-chip", scope === "all" && "m-chip-on")} onClick={() => setScope("all")}>{t("All wings", "كل الأجنحة")}</Button>
-      </div>
-      {list.length === 0 ? (
-        <EmptyState art={<EmptyArt kind="done" className="empty-art" />} title={t("All caught up · no rooms waiting", "لا غرف بانتظار الفحص")} />
-      ) : (
-        <div className="mobile-room-list">
-          {list.map((room) => {
-            const left = room.completedAt !== undefined ? room.completedAt + s.settings.queueSlaMin - now : 0;
-            const p = checklistProgress(s, room);
-            const guest = tr.guest(room.queue?.guest);
-            return (
-              <Link to="/m/inspections/$roomId" params={{ roomId: room.number }} className="inspection-card mobile-task-card" key={room.number}>
-                <MobileTaskPhoto type={room.type} />
-                <StatusChip status={displayStatus(room, s.settings)} />
-                <RoomBadges room={room} />
-                <MobileTaskContent eyebrow={<>{tr.roomType(room.type)} · {tr.wingShort(room.floor)}</>} title={<>{t("Room", "غرفة")} <bdi>{room.number}</bdi></>}>
-                <p className="insp-meta">
-                  {tr.person(staffById(s, room.attendant)?.name)} · {tr.duration(activeMinutes(s, room))} · {p.done}/{p.total} {t("items", "بند")}{p.skipped ? t(` (${p.skipped} skipped)`, ` (${p.skipped} متخطى)`) : ""}
-                </p>
-                {room.queue ? <p className={cn("sla-line", left <= 0 && "sla-breached")}><Clock3 aria-hidden="true" /> {left > 0 ? t(`${left} min left for ${guest}`, `باقي ${left} د على ${guest}`) : t(`SLA breached ${-left} min ago`, `تجاوز المهلة منذ ${-left} د`)}</p> : null}
-                <span className="m-card-cta">{t("Inspect", "افحص")} <ChevronRight aria-hidden="true" /></span>
-                </MobileTaskContent>
-              </Link>
-            );
-          })}
-        </div>
-      )}
-    </MobileShell>
-  );
-}
-
-/* ───────────── Supervisor: floor board ───────────── */
-
-export function MobileFloorPage() {
-  const s = useHms();
-  const tr = useMobileT();
-  const { t } = tr;
-  const me = s.staff.find((p) => p.id === personaStaff.Supervisor);
-  const [floor, setFloor] = useState(me?.floors?.[0] ?? 1);
-  const [open, setOpen] = useState<string | null>(null);
-  const rooms = s.rooms.filter((r) => r.floor === floor);
-  const room = s.rooms.find((r) => r.number === open);
-  const actor = personaStaff.Supervisor;
-  const attendants = s.staff.filter((p) => p.active !== false && p.role === "ATTENDANT");
-  const wo = room ? s.workOrders.find((w) => w.room === room.number && w.state !== "VERIFIED") : undefined;
-  const nameOf = (id: string | null | undefined) => tr.person(staffById(s, id)?.name);
-  return (
-    <MobileShell title={t("Wings", "الأجنحة")}>
-      <div className="m-chips">
-        {[1, 2, 3, 4, 5].map((f) => (
-          <Button variant="hmsGhost" type="button" key={f} aria-pressed={floor === f} className={cn("m-chip", floor === f && "m-chip-on")} onClick={() => setFloor(f)}>{tr.wingShort(f)}</Button>
-        ))}
-      </div>
-      <div className="mobile-floor-grid">
-        {rooms.map((r) => {
-          const st = displayStatus(r, s.settings);
-          return (
-            <Button variant="hmsGhost" type="button" className={cn("m-floor-tile mobile-wing-room", statusClass[st])} key={r.number} onClick={() => setOpen(r.number)}>
-              <MobileTaskPhoto type={r.type} />
-              <strong><bdi>{r.number}</bdi></strong>
-              <StatusChip status={st} compact />
-              <span>{r.attendant ? tr.first(staffById(s, r.attendant)?.name) : "—"}{r.queue ? " · ⚡" : ""}{r.anomalies.length ? " · ⚠" : ""}</span>
-            </Button>
-          );
-        })}
-      </div>
-      <MobileSheet open={!!room} onClose={() => setOpen(null)} title={room ? t(`Room ${room.number}`, `غرفة ${room.number}`) : ""}>
-        {room ? (
-          <div className="m-sheet-stack">
-            <div className="m-row-between"><span>{tr.roomType(room.type)} · {tr.wing(room.floor)}</span><StatusChip status={displayStatus(room, s.settings)} /></div>
-            <dl className="m-facts">
-              <div><dt>{t("Attendant", "العاملة")}</dt><dd>{nameOf(room.attendant)}</dd></div>
-              <div><dt>{t("Checklist", "القائمة")}</dt><dd>{checklistProgress(s, room).done}/{checklistProgress(s, room).total}</dd></div>
-              <div><dt>{t("Time", "الوقت")}</dt><dd>{tr.duration(activeMinutes(s, room))}</dd></div>
-              <div><dt>{t("Last inspection", "آخر فحص")}</dt><dd>{lastInspection(room) ? `${lastInspection(room)?.result === "PASSED" ? "✔" : "✘"} ${lastInspection(room)?.score}%` : "—"}</dd></div>
-            </dl>
-            {room.block ? <p className="m-note m-note-blocked"><Wrench aria-hidden="true" /> {tr.phrase(room.block.reason)}</p> : null}
-            {room.hk === "CLEAN" ? (
-              <Button asChild variant="hmsPrimary" size="hmsXl"><Link to="/m/inspections/$roomId" params={{ roomId: room.number }}><ShieldCheck aria-hidden="true" /> {t("Inspect now", "افحص الآن")}</Link></Button>
-            ) : null}
-            {wo?.state === "RESOLVED" ? (
-              <Button variant="hmsPrimary" size="hmsXl" onClick={() => { hms.woVerify(wo.id, actor); toast.success(t(`Room ${room.number} released — post-repair clean queued`, `تم فك حجز الغرفة ${room.number} — أُضيف تنظيف بعد الصيانة`), { duration: 3000 }); setOpen(null); }}>
-                {t("Verify repair & release", "تأكيد الإصلاح وفك الحجز")}
-              </Button>
-            ) : null}
-            {room.dnd ? (
-              <Button variant="hmsSecondary" size="hmsLg" onClick={() => { hms.clearDnd(room.number, actor, "Welfare check done by supervisor"); toast.success(t("DND cleared", "أُزيلت علامة عدم الإزعاج"), { duration: 2500 }); }}>{t("Welfare check done · clear DND", "تم الاطمئنان · إزالة عدم الإزعاج")}</Button>
-            ) : null}
-            {!room.block ? (
-              <label className="m-field">
-                {t("Reassign attendant", "إعادة إسناد العاملة")}
-                <select value={room.attendant ?? ""} onChange={(e) => { hms.assignRoom(room.number, e.target.value || null, actor); toast.success(e.target.value ? t(`Assigned to ${nameOf(e.target.value)}`, `أُسندت إلى ${nameOf(e.target.value)}`) : t("Unassigned", "بدون إسناد"), { duration: 2500 }); }}>
-                  <option value="">{t("Unassigned", "غير مُسند")}</option>
-                  {attendants.map((a) => <option key={a.id} value={a.id}>{tr.person(a.name)}</option>)}
-                </select>
-              </label>
-            ) : null}
-            {room.hk !== "DIRTY" && room.occupancy === "VACANT" && !room.block ? (
-              <Button variant="hmsGhost" size="hmsLg" onClick={() => { hms.resetStatus(room.number, actor, "Supervisor reset"); toast.success(t("Reset to dirty", "أُعيدت إلى غير نظيفة"), { duration: 2500 }); }}>{t("Reset to dirty", "إعادة إلى غير نظيفة")}</Button>
-            ) : null}
-          </div>
-        ) : null}
-      </MobileSheet>
     </MobileShell>
   );
 }
@@ -333,10 +201,9 @@ export function MobileWorkOrdersPage() {
 
 /* ───────────── Login ───────────── */
 
-type ShiftRole = "ATTENDANT" | "SUPERVISOR" | "ENGINEER";
+type ShiftRole = "ATTENDANT" | "ENGINEER";
 const shiftRoles: { role: ShiftRole; label: string; labelAr: string; hint: string; hintAr: string }[] = [
   { role: "ATTENDANT", label: "Housekeeping", labelAr: "تنظيف الغرف", hint: "Clean and prepare rooms", hintAr: "تنظيف الغرف وتجهيزها" },
-  { role: "SUPERVISOR", label: "Supervisor", labelAr: "مشرف", hint: "Inspect and release rooms", hintAr: "فحص الغرف واعتمادها" },
 ];
 
 function greeting(min: number) {
@@ -361,11 +228,11 @@ export function MobileLoginPage() {
     setPin(next);
     if (next.length === 4 && person) {
       if (person.pin && next !== person.pin) {
-        toast.error(t("Wrong PIN. Try again or ask your supervisor.", "الرقم السري غير صحيح. حاول مرة أخرى أو اسأل المشرف."), { duration: 3000 });
+        toast.error(t("Wrong PIN. Try again or ask your manager.", "الرقم السري غير صحيح. حاول مرة أخرى أو اسأل المدير."), { duration: 3000 });
         setPin("");
         return;
       }
-      const persona = person.role === "SUPERVISOR" ? "Supervisor" : person.role === "ENGINEER" ? "Engineer" : "Attendant";
+      const persona = person.role === "ENGINEER" ? "Engineer" : "Attendant";
       hms.setPersona("mobile", persona);
       toast.success(t(`Welcome, ${tr.first(person.name)} · shift started`, `أهلًا ${tr.first(person.name)} · بدأت الوردية`), { duration: 3500 });
       void navigate({ to: mobilePersonaHome[persona] });

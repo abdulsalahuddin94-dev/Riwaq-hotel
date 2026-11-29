@@ -28,8 +28,6 @@ import {
   type Shift,
   signsInOnPhone,
   type Staff,
-  wingLabel,
-  wingShort,
 } from "@/lib/demo-data";
 import { actorFor, hms, useHms } from "@/lib/hms-store";
 import { cn } from "@/lib/utils";
@@ -37,9 +35,11 @@ import { EmptyState } from "./demo-states";
 import { DesktopShell } from "./desktop-shell";
 import { StaffAvatar } from "./illustrations";
 
-/** Maintenance isn't in the staff app yet, so the Engineer role is not offered here (owner, 2026-11-18). */
-const ROLE_ORDER: Role[] = ["ATTENDANT", "SUPERVISOR", "FRONT_DESK", "MANAGER", "ADMIN"];
-const WINGS = [1, 2, 3, 4, 5];
+/**
+ * Maintenance isn't in the staff app yet, so the Engineer role is not offered here (owner, 2026-11-18).
+ * There is no supervisor role: rooms are inspected by the AI photo check (owner, 2026-11-29).
+ */
+const ROLE_ORDER: Role[] = ["ATTENDANT", "FRONT_DESK", "MANAGER", "ADMIN"];
 
 type RoleFilter = "all" | Role;
 type SecretInfo = {
@@ -186,11 +186,7 @@ function UsersContent() {
                   <span>{roleLabel[p.role]}</span>
                   <span>{p.shift ?? "—"}</span>
                   <span>
-                    {p.role === "SUPERVISOR"
-                      ? (p.floors ?? []).map(wingShort).join(", ") || "—"
-                      : p.role === "ATTENDANT"
-                        ? "By assignment"
-                        : "—"}
+                    {p.role === "ATTENDANT" ? "By assignment" : "—"}
                   </span>
                   <span className="users-where">
                     {signsInOnPhone(p.role) ? (
@@ -300,7 +296,6 @@ function UserForm({
   const [name, setName] = useState(user?.name ?? "");
   const [role, setRole] = useState<Role>(user?.role ?? "ATTENDANT");
   const [shift, setShift] = useState<Shift>(user?.shift ?? "Morning");
-  const [floors, setFloors] = useState<number[]>(user?.floors ?? []);
   const [phone, setPhone] = useState(user?.phone ?? "");
   const [email, setEmail] = useState(user?.email ?? "");
   const [photo, setPhoto] = useState<string | undefined>(user?.photo);
@@ -311,8 +306,6 @@ function UserForm({
     event.preventDefault();
     const clean = name.trim().replace(/\s+/g, " ");
     if (clean.split(" ").length < 2) return setError("Enter first and last name.");
-    if (role === "SUPERVISOR" && !floors.length)
-      return setError("Pick at least one wing for this supervisor.");
     if (!onPhone && !/^\S+@\S+\.\S+$/.test(email.trim()))
       return setError("Enter a work email; they use it to sign in to the dashboard.");
     const dup = s.staff.find(
@@ -325,7 +318,7 @@ function UserForm({
       shift,
       phone: phone.trim() || undefined,
       email: onPhone ? undefined : email.trim().toLowerCase(),
-      floors: role === "SUPERVISOR" ? [...floors].sort() : undefined,
+      floors: undefined,
       photo,
     };
     if (user) {
@@ -346,7 +339,7 @@ function UserForm({
         <DialogDescription>
           {user
             ? "Changes show on the staff app and this dashboard right away."
-            : "Housekeeping and supervisors sign in on the staff app with a 4-digit PIN. Front desk, managers and admins sign in here with their email."}
+            : "Housekeeping signs in on the staff app with a 4-digit PIN. Front desk, managers and admins sign in here with their email."}
         </DialogDescription>
       </DialogHeader>
       <form className="form-grid form-grid-2" onSubmit={submit} noValidate>
@@ -440,31 +433,6 @@ function UserForm({
             ))}
           </div>
         </fieldset>
-        {role === "SUPERVISOR" ? (
-          <fieldset className="span-2 users-fieldset">
-            <legend>Wings they inspect</legend>
-            <div className="chip-row">
-              {WINGS.map((w) => {
-                const on = floors.includes(w);
-                return (
-                  <button
-                    type="button"
-                    key={w}
-                    aria-pressed={on}
-                    className={cn("filter-chip", on && "filter-chip-on")}
-                    onClick={() => {
-                      setFloors((cur) => (on ? cur.filter((x) => x !== w) : [...cur, w]));
-                      setError(null);
-                    }}
-                  >
-                    {on ? "✓ " : ""}
-                    {wingLabel(w)}
-                  </button>
-                );
-              })}
-            </div>
-          </fieldset>
-        ) : null}
         {error ? (
           <p className="form-error span-2" role="alert">
             {error}
