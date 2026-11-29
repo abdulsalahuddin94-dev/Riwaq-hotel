@@ -5,6 +5,12 @@ import {
   type AuditEvent,
   AI_INSPECTOR_ID,
   AI_INSPECTOR_NAME,
+  AI_PLANNER_ID,
+  AI_PLANNER_NAME,
+  GUEST_QR_ID,
+  minibarText,
+  minibarTotal,
+  SENSOR_ID,
   buildSeed,
   DEMO_DATE,
   FOLLOW_UP_GRACE_MIN,
@@ -44,7 +50,7 @@ export type HmsState = SeedState & {
 };
 
 const STORAGE_KEY = "riwaq-demo-state-v1";
-const VERSION = 9;
+const VERSION = 10;
 
 function freshState(seededAt = 0): HmsState {
   const seed = buildSeed();
@@ -116,6 +122,9 @@ function set(mutator: (draft: HmsState) => void) {
   listeners.forEach((l) => l());
 }
 
+/** Write access for the smart-resort engine (`smart-engine.ts`). */
+export const mutate = set;
+
 function subscribe(listener: () => void) {
   listeners.add(listener);
   return () => listeners.delete(listener);
@@ -165,6 +174,9 @@ export function requestRecipient(s: HmsState, number: string) {
 export function staffName(s: HmsState, id: string | null | undefined) {
   if (!id) return "System";
   if (id === AI_INSPECTOR_ID) return AI_INSPECTOR_NAME;
+  if (id === AI_PLANNER_ID) return AI_PLANNER_NAME;
+  if (id === SENSOR_ID) return "Room sensor";
+  if (id === GUEST_QR_ID) return "Guest · in-room QR";
   return s.staff.find((p) => p.id === id)?.name ?? id;
 }
 
@@ -308,7 +320,7 @@ function room(draft: HmsState, number: string) {
   return r;
 }
 
-function log(draft: HmsState, actor: string | null, roomNo: string | undefined, type: string, text: string, override = false) {
+export function log(draft: HmsState, actor: string | null, roomNo: string | undefined, type: string, text: string, override = false) {
   const event: AuditEvent = { id: draft.nextEventId++, at: demoNow(draft), actor, room: roomNo, type, text, override };
   draft.events.push(event);
 }
@@ -324,6 +336,49 @@ function initialsOf(name: string) {
 
 function newPin() {
   return String(1000 + Math.floor(Math.random() * 9000));
+}
+
+/** Marks a room clean and runs the AI photo inspection on it (the happy path: it always passes). Used by the
+ * attendant's "Mark clean" and by the wristband tap-out the event engine records. */
+export function finishRoom(d: HmsState, number: string, actor: string) {
+  const r = room(d, number);
+  const now = demoNow(d);
+  if (r.pausedAt !== undefined) r.pausedMinutes += Math.max(0, now - r.pausedAt);
+  const minutes = r.startedAt !== undefined ? Math.max(0, now - r.startedAt - r.pausedMinutes) : 0;
+  const anomalies: Anomaly[] = [];
+  if (r.startedAt === undefined) anomalies.push("NO_START");
+  else if (minutes < stdMinutes(r) * 0.4) anomalies.push("TOO_FAST");
+  const ticks = Object.values(r.items).map((x) => x.at);
+  if (ticks.length >= 5 && Math.max(...ticks) - Math.min(...ticks) <= 1 && minutes > 3) anomalies.push("BULK_TICK");
+  r.anomalies = Array.from(new Set([...r.anomalies.filter((a) => a === "OFFLINE_CONFLICT"), ...anomalies]));
+  r.hk = "CLEAN";
+  r.completedAt = now;
+  r.pausedAt = undefined;
+  r.pauseReason = undefined;
+  r.rush = undefined;
+  const done = Object.values(r.items).filter((x) => x.status === "DONE").length;
+  const skipped = Object.values(r.items).filter((x) => x.status === "SKIPPED").length;
+  log(d, actor, number, "CLEAN_COMPLETED", `Marked clean · ${fmtDuration(minutes)} · ${done} done, ${skipped} skipped`);
+  // The housekeeper's room photo is the inspection: the AI scores every point and releases the room.
+  const score = aiScore(number);
+  r.inspections.push({ by: AI_INSPECTOR_ID, at: now, score, result: "PASSED", failed: [], photo: true, photoBy: actor, points: inspectionPoints.length });
+  r.hk = "INSPECTED";
+  log(d, AI_INSPECTOR_ID, number, "AI_INSPECTION_PASSED", `AI photo inspection passed · ${score}/100 · ${inspectionPoints.length}/${inspectionPoints.length} points`);
+  const toRestock = (r.minibar ?? []).filter((l) => !l.restocked);
+  if (toRestock.length) {
+    toRestock.forEach((l) => (l.restocked = true));
+    log(d, actor, number, "MINIBAR_RESTOCKED", `Minibar restocked · ${minibarText(toRestock)}`);
+  }
+  for (const q of d.requests) {
+    if (q.room === number && q.type === "clean_now" && (q.status === "pending" || q.status === "acknowledged")) {
+      q.status = "completed";
+      q.completedAt = now;
+    }
+  }
+  if (r.queue && r.occupancy === "VACANT" && !r.block) {
+    toast.success(`Room ${number} is READY for ${r.queue.guest}`, { duration: 5000 });
+  }
+  return { minutes, anomalies };
 }
 
 export const hms = {
@@ -411,32 +466,7 @@ export const hms = {
   markClean(number: string, actor: string) {
     let result: { minutes: number; anomalies: Anomaly[] } = { minutes: 0, anomalies: [] };
     set((d) => {
-      const r = room(d, number);
-      const now = demoNow(d);
-      if (r.pausedAt !== undefined) r.pausedMinutes += Math.max(0, now - r.pausedAt);
-      const minutes = r.startedAt !== undefined ? Math.max(0, now - r.startedAt - r.pausedMinutes) : 0;
-      const anomalies: Anomaly[] = [];
-      if (r.startedAt === undefined) anomalies.push("NO_START");
-      else if (minutes < stdMinutes(r) * 0.4) anomalies.push("TOO_FAST");
-      const ticks = Object.values(r.items).map((x) => x.at);
-      if (ticks.length >= 5 && Math.max(...ticks) - Math.min(...ticks) <= 1 && minutes > 3) anomalies.push("BULK_TICK");
-      r.anomalies = Array.from(new Set([...r.anomalies.filter((a) => a === "OFFLINE_CONFLICT"), ...anomalies]));
-      r.hk = "CLEAN";
-      r.completedAt = now;
-      r.pausedAt = undefined;
-      r.pauseReason = undefined;
-      const done = Object.values(r.items).filter((x) => x.status === "DONE").length;
-      const skipped = Object.values(r.items).filter((x) => x.status === "SKIPPED").length;
-      log(d, actor, number, "CLEAN_COMPLETED", `Marked clean · ${fmtDuration(minutes)} · ${done} done, ${skipped} skipped`);
-      // The housekeeper's room photo is the inspection: the AI scores every point and releases the room.
-      const score = aiScore(number);
-      r.inspections.push({ by: AI_INSPECTOR_ID, at: now, score, result: "PASSED", failed: [], photo: true, photoBy: actor, points: inspectionPoints.length });
-      r.hk = "INSPECTED";
-      log(d, AI_INSPECTOR_ID, number, "AI_INSPECTION_PASSED", `AI photo inspection passed · ${score}/100 · ${inspectionPoints.length}/${inspectionPoints.length} points`);
-      if (r.queue && r.occupancy === "VACANT" && !r.block) {
-        toast.success(`Room ${number} is READY for ${r.queue.guest}`, { duration: 5000 });
-      }
-      result = { minutes, anomalies };
+      result = finishRoom(d, number, actor);
     });
     return result;
   },
@@ -550,6 +580,8 @@ export const hms = {
       const from = r.attendant;
       if (from === attendantId) return;
       r.attendant = attendantId;
+      // A hand placement wins over autopilot: it won't move this room again today.
+      r.pinned = true;
       d.published = false;
       log(d, actor, number, from ? "ROOM_REASSIGNED" : "ROOM_ASSIGNED", attendantId ? `${from ? `Reassigned from ${staffName(d, from)} to` : "Assigned to"} ${staffName(d, attendantId)}` : `Unassigned from ${staffName(d, from)}`);
     });
@@ -621,6 +653,9 @@ export const hms = {
       r.queue = undefined;
       r.arrival = undefined;
       r.taskType = "STAYOVER";
+      r.presence = { inside: true, since: demoNow(d) };
+      r.minibar = undefined;
+      r.minibarPosted = undefined;
       const res = d.reservations.find((x) => x.roomId === number && x.status === "expected" && x.arrivalDate <= DEMO_DATE);
       if (res) res.status = "checked_in";
       log(d, actor, number, "CHECKED_IN", `Checked in · ${r.guest}${res ? ` · ${res.code}` : ""}`);
@@ -631,6 +666,15 @@ export const hms = {
     set((d) => {
       const r = room(d, number);
       const guest = r.guest;
+      const bill = r.minibarPosted ? 0 : minibarTotal(r.minibar);
+      if (bill) {
+        log(d, actor, number, "MINIBAR_POSTED", `Minibar QAR ${bill} added to the final bill · ${minibarText(r.minibar)}`);
+        toast.success(`Minibar QAR ${bill} added to ${guest ?? "the guest"}'s bill`, { duration: 3500 });
+      }
+      r.minibar = undefined;
+      r.minibarPosted = undefined;
+      r.presence = undefined;
+      r.pinned = undefined;
       r.occupancy = "VACANT";
       r.hk = "DIRTY";
       r.taskType = "DEPARTURE";

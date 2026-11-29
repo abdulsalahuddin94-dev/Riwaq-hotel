@@ -88,6 +88,12 @@ export type InspectionPoint = {
 /** Rooms are inspected by the AI photo check (`by: AI_INSPECTOR_ID`), not by a supervisor. */
 export const AI_INSPECTOR_ID = "ai";
 export const AI_INSPECTOR_NAME = "Riwaq Vision";
+/** The AI that builds and rebalances the daily assignment (autopilot). */
+export const AI_PLANNER_ID = "autopilot";
+export const AI_PLANNER_NAME = "Riwaq Autopilot";
+/** In-room sensors (presence, minibar trays) and the guest's in-room QR page write events as these actors. */
+export const SENSOR_ID = "sensor";
+export const GUEST_QR_ID = "guest";
 
 export type Inspection = {
   by: string;
@@ -142,6 +148,62 @@ export type Room = {
   anomalies: Anomaly[];
   refused?: boolean | undefined;
   heritage: HeritageAsset[];
+  /** Presence sensor (mmWave + door contact, no camera). Only tracked for occupied rooms. */
+  presence?: { inside: boolean; since: number } | undefined;
+  /** What the minibar trays reported as taken today. `restocked` once the attendant refilled it; `posted` once reception added it to the bill. */
+  minibar?: MinibarLine[] | undefined;
+  minibarPosted?: boolean | undefined;
+  /** Manager asked for this room next (from an at-risk arrival). */
+  rush?: boolean | undefined;
+  /** The manager placed this room by hand, so autopilot leaves it where it is. */
+  pinned?: boolean | undefined;
+};
+
+export type MinibarItem = "water" | "juice" | "soda" | "nuts" | "chocolate" | "dates";
+export type MinibarLine = { item: MinibarItem; qty: number; at: number; restocked?: boolean | undefined };
+/** Minibar catalogue, prices in QAR. */
+export const minibarCatalog: Record<MinibarItem, { label: string; price: number }> = {
+  water: { label: "Water", price: 8 },
+  juice: { label: "Juice", price: 16 },
+  soda: { label: "Soft drink", price: 14 },
+  nuts: { label: "Mixed nuts", price: 22 },
+  chocolate: { label: "Chocolate", price: 18 },
+  dates: { label: "Stuffed dates", price: 28 },
+};
+
+export function minibarTotal(lines: MinibarLine[] | undefined) {
+  return (lines ?? []).reduce((sum, l) => sum + minibarCatalog[l.item].price * l.qty, 0);
+}
+
+export function minibarText(lines: MinibarLine[] | undefined) {
+  const totals = new Map<MinibarItem, number>();
+  for (const l of lines ?? []) totals.set(l.item, (totals.get(l.item) ?? 0) + l.qty);
+  return Array.from(totals, ([item, qty]) => `${qty} ${minibarCatalog[item].label.toLowerCase()}`).join(", ");
+}
+
+/** A shared wristband from the dock at the staff entrance, paired to whoever signed in on the phone this shift. */
+export type Band = { band: string; pairedAt: number; lastTap?: { room: string; at: number; kind: "in" | "out" } | undefined; nextAt?: number | undefined };
+
+export type SosAlert = {
+  id: string;
+  staffId: string;
+  room: string;
+  at: number;
+  status: "active" | "security" | "resolved";
+  calledAt?: number | undefined;
+  securityAt?: number | undefined;
+  resolvedAt?: number | undefined;
+  resolvedBy?: string | undefined;
+};
+
+export type AutopilotMove = {
+  id: number;
+  at: number;
+  room: string;
+  from: string | null;
+  to: string;
+  reason: string;
+  undone?: boolean | undefined;
 };
 
 export type WorkOrderState = "OPEN" | "ACCEPTED" | "IN_PROGRESS" | "RESOLVED" | "VERIFIED";
@@ -473,7 +535,7 @@ type Planned = "READY" | "AWAITING" | "CLEANING" | "DIRTY" | "OCC_CLEAN" | "OCC_
 
 /** A guest request reception sends to housekeeping. Same types and states as the staff app's GuestRequest
  * (EmG38/hotel-hearth-ops): the room attendant acknowledges and completes it on the phone; reception only sees the status. */
-export type GuestRequestType = "towels" | "amenities" | "late_checkout" | "housekeeping" | "other";
+export type GuestRequestType = "towels" | "amenities" | "late_checkout" | "housekeeping" | "clean_now" | "other";
 export type GuestRequestStatus = "pending" | "acknowledged" | "completed" | "cancelled";
 export type GuestRequest = {
   id: string;
@@ -487,6 +549,8 @@ export type GuestRequest = {
   acknowledgedAt?: number | undefined;
   completedAt?: number | undefined;
   urgent?: boolean | undefined;
+  /** "guest" = sent by the guest from the in-room QR page; reception otherwise. */
+  source?: "reception" | "guest" | undefined;
 };
 
 export const guestRequestLabel: Record<GuestRequestType, string> = {
@@ -494,6 +558,7 @@ export const guestRequestLabel: Record<GuestRequestType, string> = {
   amenities: "Amenities",
   late_checkout: "Late checkout",
   housekeeping: "Extra housekeeping",
+  clean_now: "Clean my room now",
   other: "Other",
 };
 
@@ -522,6 +587,9 @@ export type Reservation = {
   notes?: string | undefined;
   createdBy: string;
   followUps: FollowUp[];
+  /** Returning guest: number of past stays and what they asked for before (guest preference memory). */
+  stays?: number | undefined;
+  prefs?: string[] | undefined;
 };
 
 export const DEMO_DATE = "2026-09-23";
@@ -558,7 +626,23 @@ export type SeedState = {
   published: boolean;
   requests: GuestRequest[];
   reservations: Reservation[];
+  bands: Record<string, Band>;
+  sos: SosAlert[];
+  autopilot: { on: boolean; lastRebalance: number; moves: AutopilotMove[] };
+  engineMinute: number;
 };
+
+function staffName(id: string) {
+  return seedStaff.find((p) => p.id === id)?.name ?? id;
+}
+
+const PREFS: string[][] = [
+  ["Arabic coffee and dates on arrival", "Extra pillows", "Room at 22°C"],
+  ["No fragrance in the room", "Feather-free bedding"],
+  ["Prayer mat and Qibla card", "Quiet side, away from the pool"],
+  ["Sparkling water in the minibar", "Late turndown after 21:00"],
+  ["Firm pillows", "Fresh fruit, no chocolate"],
+];
 
 export function buildSeed(): SeedState {
   const rand = mulberry32(20260923);
@@ -618,7 +702,8 @@ export function buildSeed(): SeedState {
   const planOf = new Map(rooms.map((room, i) => [room.number, plan[i] as Planned]));
   const byPlan = (p: Planned) => rooms.filter((r) => planOf.get(r.number) === p);
 
-  log(7 * 60 + 30, "rf", undefined, "ASSIGNMENTS_PUBLISHED", "Morning assignments published · 8 attendants");
+  log(7 * 60 + 2, null, undefined, "BANDS_PAIRED", "8 wristbands paired at the staff entrance dock");
+  log(7 * 60 + 30, AI_PLANNER_ID, undefined, "ASSIGNMENTS_PUBLISHED", "Autopilot built today's plan · 8 attendants · balanced by credits, wing and VIP arrivals · published");
 
   const fillItems = (room: Room, from: number, to: number, fraction = 1, bulk = false) => {
     const list = seedTemplates[templateKey(room.taskType)];
@@ -806,6 +891,50 @@ export function buildSeed(): SeedState {
     log((lf.startedAt ?? 540) + 6, lf.attendant, lf.number, "LOST_FOUND_LOGGED", "Found item logged · phone charger");
   }
 
+  // Presence sensors and minibar trays on occupied rooms.
+  for (const room of rooms) {
+    if (room.occupancy !== "OCCUPIED") continue;
+    const inside = !!room.dnd || rand() < 0.45;
+    const since = inside ? 6 * 60 + Math.floor(rand() * 240) : 8 * 60 + 30 + Math.floor(rand() * 140);
+    room.presence = { inside, since };
+    if (!inside) log(since, SENSOR_ID, room.number, "SENSOR_PRESENCE", "Guest left the room · free for service");
+    if (rand() < 0.55) {
+      const items: MinibarItem[] = ["water", "water", "juice", "soda", "nuts", "chocolate", "dates"];
+      const lines: MinibarLine[] = [];
+      const n = 1 + Math.floor(rand() * 3);
+      for (let i = 0; i < n; i++) {
+        const item = pick(items);
+        const at = 7 * 60 + Math.floor(rand() * 200);
+        const found = lines.find((l) => l.item === item);
+        if (found) found.qty += 1;
+        else lines.push({ item, qty: 1, at });
+      }
+      room.minibar = lines;
+      log(Math.max(...lines.map((l) => l.at)), SENSOR_ID, room.number, "MINIBAR_TAKEN", `Minibar · ${minibarText(lines)} taken`);
+    }
+  }
+
+  // Shared wristbands, paired to each attendant when they signed in at 07:00.
+  const bands: Record<string, Band> = {};
+  attendants.forEach((a, i) => {
+    bands[a.id] = { band: `WB-${String(((i * 5 + 3) % 12) + 1).padStart(2, "0")}`, pairedAt: 7 * 60 + 2 + i };
+    const current = rooms.find((r) => r.attendant === a.id && (r.hk === "IN_PROGRESS" || r.hk === "PAUSED"));
+    if (current?.startedAt !== undefined) bands[a.id]!.lastTap = { room: current.number, at: current.startedAt, kind: "in" };
+  });
+
+  // Two rebalances autopilot already made this morning.
+  const moves: AutopilotMove[] = [];
+  const movable = byPlan("DIRTY").filter((r) => r.attendant && !r.queue && !r.vip);
+  [movable[1], movable[8]].forEach((r, i) => {
+    if (!r?.attendant) return;
+    const others = attendants.filter((a) => a.id !== r.attendant);
+    const from = others[(i * 3 + 1) % others.length]!;
+    const at = i === 0 ? 9 * 60 + 40 : 10 * 60 + 25;
+    const reason = `${from.name.split(" ")[0]} was ${i === 0 ? 25 : 18} min behind`;
+    moves.push({ id: i + 1, at, room: r.number, from: from.id, to: r.attendant, reason });
+    log(at, AI_PLANNER_ID, r.number, "ROOM_REASSIGNED", `Autopilot moved from ${from.name} to ${staffName(r.attendant)} · ${reason}`);
+  });
+
   events.sort((a, b) => a.at - b.at || a.id - b.id);
 
   return {
@@ -820,6 +949,10 @@ export function buildSeed(): SeedState {
     published: true,
     requests: seedRequests(rooms),
     reservations: seedReservations(rooms),
+    bands,
+    sos: [],
+    autopilot: { on: true, lastRebalance: DEMO_START, moves },
+    engineMinute: DEMO_START,
   };
 }
 
@@ -835,14 +968,15 @@ function seedReservations(rooms: Room[]): Reservation[] {
   rooms
     .filter((r) => r.arrival && /^\d{1,2}:\d{2}$/.test(r.arrival.eta))
     .forEach((r, i) => {
-      add({ guestName: r.arrival!.guest, phone: phone(i), roomType: r.type, guests: 1 + (i % 3), arrivalDate: DEMO_DATE, nights: 1 + (i % 4), expectedCheckIn: r.arrival!.eta, status: "expected", roomId: r.number, vip: !!r.vip, source: i % 3 === 0 ? "Email" : i % 3 === 1 ? "Phone" : "Website" });
+      const returning = !!r.vip || i % 3 === 0;
+      add({ guestName: r.arrival!.guest, phone: phone(i), roomType: r.type, guests: 1 + (i % 3), arrivalDate: DEMO_DATE, nights: 1 + (i % 4), expectedCheckIn: r.arrival!.eta, status: "expected", roomId: r.number, vip: !!r.vip, source: i % 3 === 0 ? "Email" : i % 3 === 1 ? "Phone" : "Website", ...(returning ? { stays: 2 + (i % 4), prefs: PREFS[i % PREFS.length] } : {}) });
     });
   // Late today and yesterday's no-show candidate: these need a follow-up call.
   add({ guestName: "Mr. Karim Haddad", phone: phone(31), roomType: "Standard", guests: 2, arrivalDate: DEMO_DATE, nights: 2, expectedCheckIn: "09:30", status: "expected", roomId: null, vip: false, source: "Phone", notes: "Flying in from Amman" });
   add({ guestName: "Ms. Aisha Rahman", phone: phone(32), roomType: "Deluxe", guests: 1, arrivalDate: DEMO_DATE, nights: 3, expectedCheckIn: "10:00", status: "expected", roomId: null, vip: false, source: "Phone" });
-  add({ guestName: "Mr. Daniel Weber", phone: phone(33), roomType: "Suite", guests: 2, arrivalDate: addDays(DEMO_DATE, -1), nights: 4, expectedCheckIn: "18:00", status: "expected", roomId: null, vip: true, source: "Email", notes: "Anniversary · flowers in room" });
+  add({ guestName: "Mr. Daniel Weber", phone: phone(33), roomType: "Suite", guests: 2, arrivalDate: addDays(DEMO_DATE, -1), nights: 4, expectedCheckIn: "18:00", status: "expected", roomId: null, vip: true, source: "Email", notes: "Anniversary · flowers in room", stays: 3, prefs: ["Flowers in the room", "Room at 21°C"] });
   // Upcoming.
-  add({ guestName: "Mrs. Huda Al Marri", phone: phone(34), roomType: "Suite", guests: 3, arrivalDate: addDays(DEMO_DATE, 1), nights: 2, expectedCheckIn: "15:00", status: "expected", roomId: null, vip: true, source: "Phone" });
+  add({ guestName: "Mrs. Huda Al Marri", phone: phone(34), roomType: "Suite", guests: 3, arrivalDate: addDays(DEMO_DATE, 1), nights: 2, expectedCheckIn: "15:00", status: "expected", roomId: null, vip: true, source: "Phone", stays: 5, prefs: ["Prayer mat and Qibla card", "Arabic coffee and dates on arrival", "Connecting room for the children"] });
   add({ guestName: "Mr. Arjun Mehta", phone: phone(35), roomType: "Standard", guests: 1, arrivalDate: addDays(DEMO_DATE, 2), nights: 1, expectedCheckIn: "14:00", status: "expected", roomId: null, vip: false, source: "Website" });
   add({ guestName: "Ms. Elena Rossi", phone: phone(36), roomType: "Deluxe", guests: 2, arrivalDate: addDays(DEMO_DATE, 4), nights: 5, expectedCheckIn: "16:30", status: "expected", roomId: null, vip: false, source: "Email" });
   add({ guestName: "Mr. Faisal Al Nuaimi", phone: phone(37), roomType: "Standard", guests: 2, arrivalDate: addDays(DEMO_DATE, 9), nights: 3, expectedCheckIn: "13:00", status: "expected", roomId: null, vip: false, source: "Walk-in" });
@@ -852,8 +986,10 @@ function seedReservations(rooms: Room[]): Reservation[] {
 function seedRequests(rooms: Room[]): GuestRequest[] {
   const occupied = rooms.filter((r) => r.occupancy === "OCCUPIED" && !r.block);
   const pick = (i: number) => occupied[i % Math.max(1, occupied.length)]?.number ?? "214";
-  const sup = (room: string) => (Number(room[0]) <= 3 ? "ma" : "sh");
+  // Requests go to the room's own attendant (no supervisor since 2026-11-29).
+  const sup = (room: string) => rooms.find((r) => r.number === room)?.attendant ?? "ak";
   return [
+    { id: "GR-105", room: pick(10), type: "clean_now", note: "Sent from the in-room QR page", requestedAt: DEMO_START - 6, requestedBy: GUEST_QR_ID, status: "acknowledged", assignedTo: sup(pick(10)), acknowledgedAt: DEMO_START - 4, source: "guest" },
     { id: "GR-104", room: pick(1), type: "towels", note: "Two extra bath towels", requestedAt: DEMO_START - 12, requestedBy: "te", status: "pending", assignedTo: sup(pick(1)) },
     { id: "GR-103", room: pick(4), type: "late_checkout", note: "Guest leaves at 14:00, clean after", requestedAt: DEMO_START - 35, requestedBy: "dm", status: "acknowledged", assignedTo: sup(pick(4)), acknowledgedAt: DEMO_START - 30 },
     { id: "GR-102", room: pick(7), type: "amenities", note: "Baby cot and extra pillows", requestedAt: DEMO_START - 70, requestedBy: "te", status: "completed", assignedTo: sup(pick(7)), acknowledgedAt: DEMO_START - 66, completedAt: DEMO_START - 48 },

@@ -1,3 +1,5 @@
+import { PresenceTag } from "./smart-panels";
+import { presenceText } from "@/lib/smart-engine";
 import { Link } from "@tanstack/react-router";
 import { AlertTriangle, ChevronRight, Clock, Crown, Moon, RotateCcw, Zap } from "./msym";
 import { wingLabel, fmtDuration, heritageNotice, type Room, type RoomStatus, statusMeta, taskLabel } from "@/lib/demo-data";
@@ -116,7 +118,7 @@ export function RoomTile({
   const badges = badgesFor(room, showAnomaly);
   const attendant = staffById(s, room.attendant);
   const progress = checklistProgress(s, room).percent;
-  const summary = [`Room ${room.number}`, meta.label, attendant?.name ?? "Unassigned", ...badges.map((b) => (b === "Anomaly" ? "Accountability alert" : b))].join(" · ");
+  const summary = [`Room ${room.number}`, meta.label, ...(room.occupancy === "OCCUPIED" && room.presence && !room.dnd ? [presenceText(s, room)] : []), attendant?.name ?? "Unassigned", ...badges.map((b) => (b === "Anomaly" ? "Accountability alert" : b))].join(" · ");
   return (
     <button
       className={cn("room-tile", statusClass[status], (room.queue || (showAnomaly && room.anomalies.length > 0)) && "room-tile-attn", dimmed && "room-tile-dimmed")}
@@ -137,6 +139,7 @@ export function RoomTile({
         </span>
       ) : null}
       <span className="room-attendant" aria-hidden="true">{attendant?.initials ?? "—"}</span>
+      <PresenceTag s={s} room={room} />
       {status === "CLEANING" ? <span className="tile-progress" style={{ inlineSize: `${progress}%` }} /> : null}
     </button>
   );

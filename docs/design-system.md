@@ -122,6 +122,16 @@ Defined once in `statusMeta` (`src/lib/demo-data.ts`) and rendered by `StatusChi
 - **Users table** (`.users-row`) and **one-time PIN reveal** (`.pin-reveal`): four large digit tiles, shown once.
 - **Reservation rows** (`.res-row`): time column, guest + details, room select + status chip, state pill, actions. Late rows get a soft warning wash plus the "Not arrived" pill.
 
+## 7·2. Added 2026-11-29 (smart resort, `smart-panels.tsx`)
+- **SOS banner** (`.sos-banner`): 2px terracotta border, pulsing SOS disc (stops under reduced motion), name + wing + room + time, Call / Send security / Resolved. Amber variant `.sos-banner-security` once security is on the way.
+- **Prediction chip** (`.predict-chip` + `.predict-ready|ontrack|tight|late`): icon + "Ready by 13:40 · 92%" (+ risk word in the drawer).
+- **Presence tag** (`.tile-presence`): person icon "In" / open-door icon "Out 42m" on occupied room tiles.
+- **Live line** (`.live-line` + `.live-cleaning|paused|walking|idle|sos`): dot + words in Team Progress.
+- **Minibar box / Guest likes** (`.minibar-box`, `.guest-likes`): drawer cards in the `ai-check` family; preferences as brass pills.
+- **Autopilot panel** (`.autopilot-panel`, `.autopilot-feed`): time · move · reason · Undo.
+- **Morning briefing** (`.briefing-card`): brass-wash card, sun mark, numbered lines typed once per session.
+- **Assistant** (`.assistant-trigger`, `.assistant-*`): "Ask Riwaq AI" pill next to the bell (glass-navy on the photo); right sheet with chat bubbles, row lists, action buttons, suggestion chips.
+
 ## 7a. Pictures and illustrations
 Art lives in `illustrations.tsx`. Scene and room photos are AI-generated WebP files in `src/assets/photos/` (fictional property, no people, no text, no real hotel); pictograms, job pictures and empty states are original inline SVG. Staff avatars show the uploaded photo, else a sample human portrait from randomuser.me (`portraitFor`, same picking rule as Eman's staff app), else the illustrated SVG avatar if the image fails to load. No stock or real hotel imagery, in the juss/brass/mud palette plus a night palette (`--night-*`) for the login and welcome hero.
 - **Field staff read little:** on mobile, every list row and choice carries a picture: room thumbnails show the room type and the bed state (messy → in progress → made), checklist items get a pictogram tinted by zone, issue categories, pause and skip reasons get icons, staff pick themselves by illustrated face.
