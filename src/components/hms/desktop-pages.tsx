@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import {
   AlertTriangle,
@@ -10,6 +10,8 @@ import {
   Footprints,
   Send,
   Filter,
+  LayoutGrid,
+  Map3D,
   Moon,
   Plus,
   Search,
@@ -48,6 +50,7 @@ import {
 } from "./desktop-dialogs";
 import { DesktopShell, useDesktop } from "./desktop-shell";
 import { FloorBoard, RoomBadges, statusClass } from "./room-components";
+import { ResortMapView } from "./resort-map-view";
 import { ReportsContent } from "./reports-page";
 import { NotificationBell } from "./notifications";
 import { StatusChip } from "./status";
@@ -118,10 +121,25 @@ export function BoardPage() {
   );
 }
 
+const BOARD_VIEW_KEY = "riwaq-board-view";
+/** Wings (default) or 3D Map. Remembered per browser as a convenience; Wings when storage is unavailable. */
+function useBoardView() {
+  const [view, setView] = useState<"wings" | "map">("wings");
+  useEffect(() => {
+    try { if (localStorage.getItem(BOARD_VIEW_KEY) === "map") setView("map"); } catch { /* storage blocked */ }
+  }, []);
+  const set = (v: "wings" | "map") => {
+    setView(v);
+    try { localStorage.setItem(BOARD_VIEW_KEY, v); } catch { /* storage blocked */ }
+  };
+  return [view, set] as const;
+}
+
 function BoardContent() {
   const s = useHms();
-  const { openRoom } = useDesktop();
+  const { openRoom, openRoomNumber } = useDesktop();
   const [showFilters, setShowFilters] = useState(false);
+  const [view, setView] = useBoardView();
   const [statuses, setStatuses] = useState<RoomStatus[]>([]);
   const [floor, setFloor] = useState("all");
   const [attendant, setAttendant] = useState("all");
@@ -189,6 +207,14 @@ function BoardContent() {
           <div className="section-heading">
             <div><h2>Rooms by wing</h2><p>Open a room for its status, who cleaned it and its AI inspection.</p></div>
             <div className="toolbar-actions">
+              <div className="segmented segmented-inline board-view-switch" role="radiogroup" aria-label="Rooms view">
+                <button type="button" role="radio" aria-checked={view === "wings"} className={cn(view === "wings" && "segmented-on")} onClick={() => setView("wings")}>
+                  <LayoutGrid aria-hidden="true" /> Wings
+                </button>
+                <button type="button" role="radio" aria-checked={view === "map"} className={cn(view === "map" && "segmented-on")} onClick={() => setView("map")}>
+                  <Map3D aria-hidden="true" /> 3D Map
+                </button>
+              </div>
               <Button variant={showFilters || activeFilters ? "hmsSecondary" : "hmsGhost"} size="hmsMd" onClick={() => setShowFilters((v) => !v)} aria-expanded={showFilters}>
                 <Filter aria-hidden="true" /> Filters{activeFilters ? ` · ${activeFilters}` : ""}
               </Button>
@@ -226,7 +252,13 @@ function BoardContent() {
               </div>
             </section>
           ) : null}
-          {matches === 0 ? <EmptyState title="No rooms match these filters" action="Clear filters" onAction={clear} /> : <FloorBoard s={s} rooms={s.rooms} onOpen={openRoom} isMatch={isMatch} />}
+          {view === "map" ? (
+            <ResortMapView s={s} onOpen={openRoom} isMatch={isMatch} openRoom={openRoomNumber} />
+          ) : matches === 0 ? (
+            <EmptyState title="No rooms match these filters" action="Clear filters" onAction={clear} />
+          ) : (
+            <FloorBoard s={s} rooms={s.rooms} onOpen={openRoom} isMatch={isMatch} />
+          )}
         </section>
         <aside className="timeline-panel" aria-label="Recent housekeeping activity">
           <div className="timeline-heading">

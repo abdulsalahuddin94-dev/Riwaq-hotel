@@ -1464,3 +1464,34 @@ img.staff-avatar-photo{display:block;border-radius:50%;object-fit:cover;backgrou
 .avatar-upload svg{width:18px;height:18px}
 .user-avatar-img{width:100%;height:100%;border-radius:50%;object-fit:cover}.user-avatar:has(.user-avatar-img){overflow:hidden;padding:0}
 .floor-total{margin-inline-start:6px;color:var(--neutral-500);font-size:12px;font-weight:500}
+
+/* ───────── Live Board · 3D Map view (resort-map-view.tsx) ───────── */
+.board-view-switch button{display:inline-flex;align-items:center;gap:6px}.board-view-switch svg{width:16px;height:16px}
+.resort-map{border-top:1px solid var(--neutral-100)}
+.resort-map-stage{position:relative;height:clamp(520px,70vh,780px);overflow:hidden;background:#2b211b;isolation:isolate}
+.resort-map-canvas-host{position:absolute;inset:0}.resort-map-canvas-host canvas{display:block;touch-action:none}
+.resort-map-labels{position:absolute;inset:0;pointer-events:none;z-index:2}
+.rm-wing,.rm-room{position:absolute;left:0;top:0;visibility:hidden;pointer-events:auto;cursor:pointer;white-space:nowrap;font:inherit;will-change:transform}
+.rm-wing{display:grid;justify-items:center;gap:4px;padding:6px 10px 7px;border:1px solid rgba(242,200,121,.55);border-radius:12px;background:rgba(43,33,27,.82);color:#f3e9da;box-shadow:0 6px 18px rgba(0,0,0,.3);backdrop-filter:blur(4px)}
+.rm-wing:hover,.rm-wing:focus-visible{border-color:#f2c879;background:rgba(43,33,27,.95);outline:none}
+.rm-wing-name{display:flex;align-items:baseline;gap:6px}.rm-wing-name b{font-family:var(--font-display,Georgia,serif);font-size:16px;font-weight:600;color:#fff}.rm-wing-name small{font-size:11px;color:#d8c7ad}
+.rm-needs{display:flex;gap:6px;flex-wrap:nowrap}.rm-needs>span{display:inline-flex;align-items:center;gap:3px;padding:2px 7px 2px 4px;border-radius:999px;font-size:11px;font-weight:700}.rm-needs svg{width:13px;height:13px}
+.rm-wing-mini{display:block;padding:3px 10px;border-radius:999px;font-family:var(--font-display,Georgia,serif);font-size:13px;color:#fff}
+.rm-room{display:inline-flex;align-items:center;gap:5px;padding:3px 9px 3px 5px;border:1.5px solid rgba(255,255,255,.9);border-radius:999px;font-size:12px;font-weight:700;box-shadow:0 3px 10px rgba(0,0,0,.28)}
+.rm-room svg{width:15px;height:15px}.rm-room bdi{font-size:13px}
+.rm-room-status{font-size:10px;font-weight:600;opacity:.85}
+.rm-room:hover,.rm-room:focus-visible{border-color:#f2c879;outline:none;z-index:3}
+.rm-room-open{border-color:#c49a52;box-shadow:0 0 0 3px rgba(196,154,82,.45),0 3px 10px rgba(0,0,0,.28);z-index:3}
+.rm-room-dim{opacity:.35}
+.resort-map-bar{position:absolute;z-index:4;left:14px;top:14px;display:flex;align-items:center;gap:10px;max-width:calc(100% - 28px);padding:7px 12px;border-radius:12px;background:rgba(43,33,27,.82);color:#f3e9da;font-size:13px;backdrop-filter:blur(6px)}
+.rm-crumb{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#d8c7ad}.rm-crumb b{color:#fff;font-weight:700}
+.rm-back{display:inline-flex;align-items:center;gap:4px;height:28px;padding:0 10px 0 6px;border:0;border-radius:8px;background:#c49a52;color:#1d150f;font:inherit;font-weight:700;cursor:pointer}.rm-back svg{width:16px;height:16px}.rm-back:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.resort-map-hint{position:absolute;z-index:4;left:14px;bottom:14px;display:flex;align-items:center;gap:6px;margin:0;padding:6px 10px;border-radius:10px;background:rgba(43,33,27,.72);color:#f3e9da;font-size:12px}.resort-map-hint svg{width:15px;height:15px}
+.resort-map-loading{position:absolute;z-index:5;inset:0;display:flex;align-items:center;justify-content:center;gap:10px;background:#2b211b;color:#f3e9da;font-size:14px}.resort-map-loading svg{width:22px;height:22px}
+.rm-spin{animation:rm-spin 1s linear infinite}@keyframes rm-spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.rm-spin{animation:none}}
+.board-view-switch button{white-space:nowrap}
+.rm-room{gap:4px;padding:3px 8px 3px 4px}.rm-room-status{display:none}
+.rm-room:hover .rm-room-status,.rm-room:focus-visible .rm-room-status,.rm-room-open .rm-room-status{display:inline}
+.resort-map-legend{position:absolute;z-index:4;right:14px;bottom:14px;display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px;max-width:min(560px,60%);margin:0;padding:8px;list-style:none;border-radius:12px;background:rgba(43,33,27,.72)}
+.resort-map-legend li{display:inline-flex;align-items:center;gap:4px;padding:3px 8px 3px 5px;border-radius:999px;font-size:11px;font-weight:700}.resort-map-legend svg{width:14px;height:14px}

@@ -122,6 +122,13 @@ Defined once in `statusMeta` (`src/lib/demo-data.ts`) and rendered by `StatusChi
 - **Users table** (`.users-row`) and **one-time PIN reveal** (`.pin-reveal`): four large digit tiles, shown once.
 - **Reservation rows** (`.res-row`): time column, guest + details, room select + status chip, state pill, actions. Late rows get a soft warning wash plus the "Not arrived" pill.
 
+## 7·2. Added 2026-11-29: Live Board 3D Map
+- **View switch** (`.board-view-switch`, a `.segmented` radiogroup): Wings (grid icon) | 3D Map (`view_in_ar`), next to Filters.
+- **Map stage** (`.resort-map-stage`): 70vh (520–780px), dark walnut `#2b211b` behind the WebGL canvas. Overlays use the map's own dark glass (`rgba(43,33,27,.8)`, brass hairline `#f2c879`), not the page cards, so they read on the photo-real scene.
+- **Wing label** (`.rm-wing`): wing name (display serif) + room range, then one pill per kind of work left using the normal `status-*` tints with icon + count + word. Extra groups of the same wing get a small name tag (`.rm-wing-mini`).
+- **Room label** (`.rm-room`): status icon + room number in the status tint; the status word (and the attendant while cleaning) appears on hover/focus and on the room whose drawer is open (`.rm-room-open`, brass ring). The **status key** (`.resort-map-legend`, bottom right) names each icon with its count, so status is never colour alone. Labels nudge to the nearest free spot so they never overlap.
+- Status roof colours on the 3D buildings are not used (owner: looked cartoonish).
+
 ## 7a. Pictures and illustrations
 Art lives in `illustrations.tsx`. Scene and room photos are AI-generated WebP files in `src/assets/photos/` (fictional property, no people, no text, no real hotel); pictograms, job pictures and empty states are original inline SVG. Staff avatars show the uploaded photo, else a sample human portrait from randomuser.me (`portraitFor`, same picking rule as Eman's staff app), else the illustrated SVG avatar if the image fails to load. No stock or real hotel imagery, in the juss/brass/mud palette plus a night palette (`--night-*`) for the login and welcome hero.
 - **Field staff read little:** on mobile, every list row and choice carries a picture: room thumbnails show the room type and the bed state (messy → in progress → made), checklist items get a pictogram tinted by zone, issue categories, pause and skip reasons get icons, staff pick themselves by illustrated face.

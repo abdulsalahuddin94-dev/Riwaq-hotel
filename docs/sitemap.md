@@ -38,7 +38,7 @@ Sidebar order as in `desktop-shell.tsx`. Personas: Manager (all pages, including
 
 | URL | Screen (component) | Main persona | What it answers / does |
 |---|---|---|---|
-| `/app/board` | Live Board (`BoardPage`) | Manager | Welcome hero (readiness gauge + bell), readiness ribbon (filters), rooms grouped by wing, staff timeline. Click a tile → **Room drawer**. |
+| `/app/board` | Live Board (`BoardPage`) | Manager | Welcome hero (readiness gauge + bell), readiness ribbon (filters), rooms with a **Wings / 3D Map** view switch, staff timeline. **Wings** (default): rooms grouped by wing, click a tile → **Room drawer**. **3D Map** (`resort-map-view.tsx`): the resort model (`public/models/resort_map.glb`); click a wing to fly to it, then a room label → the same **Room drawer**. The chosen view is remembered in the browser. |
 | `/app/front-desk` | Front Desk (`FrontDeskPage`) | Front Desk | Room status only (Ready / Not ready / Arrivals / Occupied), guests waiting, **requests to housekeeping** (towels, amenities, extra housekeeping, late checkout) sent to the room attendant's phone with Sent → On the way → Done. |
 | `/app/reservations` | Reservations (`reservations-page.tsx`) | Front Desk | New reservation (name, phone, dates, nights, guests, room type, expected time, VIP, source); assign a room on the day; check in; **Follow up** tab for guests not arrived 30 min after their time (log call: still coming + new time, no answer, cancelled, no-show). Sidebar count + bell reminder. |
 | `/app/assign` | Assignments (`AssignPage`) | Manager | Assign and re-assign rooms to attendants by wing; auto-assign; publish. |
