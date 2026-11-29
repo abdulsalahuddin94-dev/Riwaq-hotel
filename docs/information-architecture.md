@@ -31,6 +31,8 @@ Never merge these into one field (research finding, see `research/README.md`).
 | Service overlay | DND, queue guest (guest waiting) | Attendant / Front desk |
 | Availability block | `OOO` (out of order), `OOS` (out of service) | Engineering / Manager |
 | Accountability signal | `TOO_FAST`, `BULK_TICK`, `NO_START`, `OFFLINE_CONFLICT` | Detected automatically |
+| Presence (occupied rooms) | `presence: { inside, since }` | Presence sensor (event engine). Informs service, never changes occupancy |
+| Minibar | `minibar[]` lines (`restocked`), `minibarPosted` | Minibar trays; attendant restock on clean; Front Office posts to bill / auto on check-out |
 
 The board shows one **derived** display status (`RoomStatus`): `READY`, `AWAITING_INSPECTION`, `CLEANING`, `DIRTY`, `DND`, `BLOCKED_OOO`, `BLOCKED_OOS`, `OCCUPIED` (labels, Arabic labels and icons in `statusMeta`).
 
@@ -60,6 +62,16 @@ Roles in code: `ATTENDANT`, `MANAGER`, `FRONT_DESK` (shown as Front Office), `EN
 - Details open in drawers and dialogs, so the manager never loses the board.
 - On the phone every screen has one primary action (64px footer button).
 - Status is always colour + icon + words.
+
+## 6a. Smart-resort event engine (2026-11-29)
+One engine (`src/lib/smart-engine.ts`, `engineTick`, every 4 s while the dashboard is open, acting once per demo minute) produces every live signal, so all screens read the same state and the same event log:
+- **Presence sensors** flip occupied rooms in/out; a guest leaving frees a stayover for service and may log minibar items.
+- **Wristbands** (`bands`): shared, unnamed, docked at the staff entrance and paired to whoever signs in on the phone each shift. Tap in starts a room, tap out marks it clean and runs the AI photo inspection (`finishRoom`). Attendants work their list in `attendantQueue` order: guest waiting → guest asked from the room → manager rush → arrival time.
+- **Guest QR page**: about every 9 demo minutes a guest sends towels / clean my room now / amenities / housekeeping (`source: "guest"`). Requests are picked up in ~3 min and done in ~10 (happy path).
+- **Autopilot** (`autopilot`): assigns unassigned rooms at once and rebalances every 15 min when the gap between lists is ≥ 40 min. Hand moves set `pinned`; Undo restores the old owner and pins.
+- **Predictions** (`predictReady`): ready time from the attendant's real queue and pace (`speedOf`), with a confidence %.
+- **SOS** (`sos`): raised from a wristband (presenter key Alt+Shift+S on the dashboard), location = last tap.
+Event types it writes: `BAND_TAP_IN/OUT`, `SENSOR_PRESENCE` (hidden from the staff timeline), `MINIBAR_TAKEN/RESTOCKED/POSTED`, `REQUEST_*`, `ROOM_ASSIGNED/REASSIGNED` by `autopilot`, `ROOM_RUSHED`, `SOS*`.
 
 ## 7. Data and persistence
 - All state is one object in `localStorage` key `riwaq-demo-state-v1` (`src/lib/hms-store.ts`, `VERSION` bump resets old saves).

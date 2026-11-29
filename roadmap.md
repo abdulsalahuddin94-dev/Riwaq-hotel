@@ -20,3 +20,6 @@
 - [ ] Clearly labelled mock PMS acknowledgement
 - [ ] Block self-approval in inspection
 - [ ] Guest requests (butler) flow
+- [x] Smart resort on the dashboard: event engine, presence, wristbands + SOS, minibar, predictions, autopilot, guest QR requests, preferences, AI assistant, morning briefing
+- [ ] 3D Map view toggle on the Live Board (separate thread)
+- [ ] Replay slider for the 3D map (digital twin)

@@ -55,6 +55,8 @@ import { ReportsContent } from "./reports-page";
 import { NotificationBell } from "./notifications";
 import { StatusChip } from "./status";
 import { photos } from "./illustrations";
+import { ArrivalsPanel, AssistantButton, AutopilotPanel, MinibarChargesPanel, MorningBriefing, PredictionChip, QrSourceTag } from "./smart-panels";
+import { liveLine } from "@/lib/smart-engine";
 
 const KPI_STATUSES: { status: RoomStatus; label: string; helper: (n: number, s: ReturnType<typeof useHms>) => string; group?: RoomStatus[] }[] = [
   { status: "READY", label: "Ready", helper: () => "trusted for check-in" },
@@ -70,6 +72,7 @@ const DAY = "Wednesday, 23 September";
 
 function WelcomeHero() {
   const s = useHms();
+  const { openRoom } = useDesktop();
   const me = s.staff.find((p) => p.id === personaStaff[s.desktopPersona as keyof typeof personaStaff]) ?? s.staff.find((p) => p.id === personaStaff.Manager);
   const now = demoNow(s);
   const sellable = s.rooms.filter((r) => !r.block);
@@ -106,7 +109,10 @@ function WelcomeHero() {
         </svg>
         <div><CheckCircle2 aria-hidden="true" /><strong>{pct}%</strong><small>{ready} of {sellable.length} rooms ready</small></div>
       </div>
-      <NotificationBell onPhoto />
+      <div className="welcome-tools">
+        <AssistantButton onPhoto onOpenRoom={openRoom} />
+        <NotificationBell onPhoto />
+      </div>
     </section>
   );
 }
@@ -161,12 +167,13 @@ function BoardContent() {
     setAttendant("all");
     setFlag("none");
   };
-  const recent = s.events.slice(-5).reverse();
+  const recent = s.events.filter((e) => e.type !== "SENSOR_PRESENCE").slice(-5).reverse();
   const staff = s.staff.filter((p) => p.active !== false && p.role === "ATTENDANT");
 
   return (
     <>
       <WelcomeHero />
+      <MorningBriefing />
 
       <section className="readiness-ribbon" aria-label="Room status summary">
         {(() => {
@@ -310,20 +317,20 @@ function TeamContent() {
           <Button variant="hmsPrimary" size="hmsLg" onClick={() => void navigate({ to: "/app/assign" })}><Users aria-hidden="true" /> Manage shift</Button>
         </div>
         <div className="data-table">
-          <div className="table-row table-header team-row"><span>Team member</span><span>Progress</span><span>Current room</span><span>Credits</span><span>AI score</span><span>Signals</span></div>
+          <div className="table-row table-header team-row"><span>Team member</span><span>Progress</span><span>Live · wristband</span><span>Credits</span><span>AI score</span><span>Signals</span></div>
           {attendants.map((person) => {
             const rooms = s.rooms.filter((r) => r.attendant === person.id);
             const done = rooms.filter((r) => r.hk === "CLEAN" || r.hk === "INSPECTED").length;
-            const current = rooms.find((r) => r.hk === "IN_PROGRESS" || r.hk === "PAUSED");
+            const live = liveLine(s, person.id);
             const ins = rooms.flatMap((r) => r.inspections);
             const avg = ins.length ? Math.round(ins.reduce((sum, i) => sum + i.score, 0) / ins.length) : null;
             const signals = rooms.filter((r) => r.anomalies.length).length;
             const credits = rooms.reduce((sum, r) => sum + roomCredits(r), 0);
             return (
               <button type="button" className="table-row team-row" key={person.id} onClick={() => setStaffId(person.id)}>
-                <span className="staff-cell"><i>{person.initials}</i><b>{person.name}</b></span>
+                <span className="staff-cell"><i>{person.initials}</i><span className="staff-cell-text"><b>{person.name}</b><small>{s.bands[person.id]?.band ?? "No band"}</small></span></span>
                 <span><bdi>{done}/{rooms.length}</bdi><em><i style={{ inlineSize: `${rooms.length ? Math.round((done / rooms.length) * 100) : 0}%` }} /></em></span>
-                <span>{current ? <bdi>{current.number} · {current.hk === "PAUSED" ? "paused" : fmtDuration(activeMinutes(s, current))}</bdi> : "—"}</span>
+                <span className={cn("live-line", `live-${live.kind}`)}><i aria-hidden="true" />{live.text}</span>
                 <span className={cn(credits > s.settings.targetCredits && "over-target")}>{credits.toFixed(1)}</span>
                 <span>{avg === null ? "—" : `${avg}/100`}</span>
                 <span>{signals ? <strong className="signal"><AlertTriangle aria-hidden="true" /> {signals} signal{signals > 1 ? "s" : ""}</strong> : "Clear"}</span>
@@ -436,14 +443,13 @@ function AssignContent() {
           {s.published ? <><span /> Assignments published — attendants see their lists</> : <><span className="dot-warn" /> Unpublished changes — attendants haven't been notified yet</>}
         </div>
         <div className="toolbar-actions">
-          <Button variant="hmsSecondary" size="hmsMd" onClick={() => { const n = hms.autoAssign(actor); toast[n ? "success" : "info"](n ? `${n} rooms auto-assigned` : "Nothing left to assign", { duration: 3000 }); }}>
-            <Sparkles aria-hidden="true" /> Auto-assign
-          </Button>
+
           <Button variant="hmsPrimary" size="hmsLg" disabled={s.published} onClick={() => { hms.publishAssignments(actor); toast.success("Assignments published — 8 attendants notified", { duration: 3000 }); }}>
             Publish assignments
           </Button>
         </div>
       </div>
+      <AutopilotPanel />
       <p className="hint-line">Drag a room onto an attendant — or click a room, then click “Move here”. Double-click a room for details. Numbers show workload credits.</p>
       <div className="assignment-layout">
         <section className={cn("content-panel assign-pool", over === "pool" && "drop-over")} {...dropProps(null, "pool")}>
@@ -565,6 +571,7 @@ function FrontDeskContent() {
                     <span>{room.type} · {wingShort(room.floor)}</span>
                     <StatusChip status={st} />
                     {room.arrival ? <small className="fd-guest">{room.arrival.guest} · {room.arrival.eta}</small> : room.guest ? <small className="fd-guest">{room.guest}</small> : null}
+                    {room.arrival && !isReady(s, room) ? <PredictionChip s={s} room={room} /> : null}
                   </button>
                 );
               })}
@@ -589,7 +596,7 @@ function FrontDeskContent() {
           ) : null}
           <section className="content-panel">
             <div className="section-heading">
-              <div><h2>Requests to housekeeping</h2><p>Sent to the room attendant's phone.</p></div>
+              <div><h2>Requests to housekeeping</h2><p>From you or from the guest's in-room QR page, sent to the room attendant's phone.</p></div>
               <Button variant="hmsPrimary" size="hmsMd" onClick={() => setRequestOpen(true)}><Send aria-hidden="true" /> New request</Button>
             </div>
             {requests.length === 0 ? (
@@ -603,7 +610,7 @@ function FrontDeskContent() {
                     <li key={q.id}>
                       <button type="button" className="link-btn request-room" onClick={() => openRoom(q.room)}>{q.room}</button>
                       <div>
-                        <strong>{guestRequestLabel[q.type]}{q.urgent ? " · guest waiting" : ""}</strong>
+                        <strong>{guestRequestLabel[q.type]}{q.urgent ? " · guest waiting" : ""}{q.source === "guest" ? <QrSourceTag /> : null}</strong>
                         <span>{q.note ? `${q.note} · ` : ""}{staffName(s, q.assignedTo)} · {fmtTime(q.requestedAt)}</span>
                       </div>
                       <span className={cn("request-state", meta.className)}><Icon aria-hidden="true" /> {meta.label}</span>
@@ -616,6 +623,8 @@ function FrontDeskContent() {
               </ul>
             )}
           </section>
+          <ArrivalsPanel onOpen={openRoom} />
+          <MinibarChargesPanel onOpen={openRoom} />
         </aside>
       </div>
       <QueueGuestDialog open={queueOpen} onOpenChange={setQueueOpen} />

@@ -4,7 +4,8 @@
   stays light. Status is always icon + text on an HTML label, never colour alone (AGENTS.md rule).
 */
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowBack, DeployedCode, Progress, TouchApp } from "./msym";
+import { ArrowBack, DeployedCode, Progress, Sos, TouchApp, Watch } from "./msym";
+import { liveLine } from "@/lib/smart-engine";
 import { statusMeta, wingLabel, type Room, type RoomStatus } from "@/lib/demo-data";
 import { displayStatus, type HmsState } from "@/lib/hms-store";
 import type { ResortMapEngine, WingInfo } from "@/lib/resort-map/engine";
@@ -35,6 +36,8 @@ export function ResortMapView({
   const engineRef = useRef<ResortMapEngine | null>(null);
   const wingEls = useRef(new Map<string, HTMLElement>());
   const roomEls = useRef(new Map<string, HTMLElement>());
+  const staffEls = useRef(new Map<string, HTMLElement>());
+  const staffRoom = useRef(new Map<string, string>());
   const [wings, setWings] = useState<WingInfo[]>([]);
   const [focus, setFocus] = useState<number | null>(null);
   const [progress, setProgress] = useState(0);
@@ -80,10 +83,18 @@ export function ResortMapView({
       const at = engine.wingSpots(no)[i];
       items.push({ el, p: at && !moving && engine.focusedWing() === null ? engine.project(at) : null, main: i === 0 });
     }
+    // wristband markers first, so they claim the spot right on their room
+    const staffItems: Item[] = [];
+    for (const [id, el] of staffEls.current) {
+      const num = staffRoom.current.get(id);
+      const at = num ? engine.roomAnchor(num) : null;
+      staffItems.push({ el, p: at && !moving ? engine.project(at) : null, main: true });
+    }
     for (const [num, el] of roomEls.current) {
       const at = engine.roomAnchor(num);
       items.push({ el, p: at ? engine.project(at) : null, main: true });
     }
+    items.unshift(...staffItems);
     layout(items, hostRef.current);
   }
   const host = () => hostRef.current;
@@ -93,6 +104,13 @@ export function ResortMapView({
     for (const r of s.rooms) m.set(r.floor, [...(m.get(r.floor) ?? []), r]);
     return m;
   }, [s.rooms]);
+  // where each attendant's wristband puts them (simulated from the shift): cleaning, paused, heading to a room, or SOS
+  const markers = s.staff
+    .filter((p) => p.active !== false && p.role === "ATTENDANT" && s.bands?.[p.id])
+    .map((p) => ({ p, line: liveLine(s, p.id) }))
+    .filter((m) => m.line.room && (m.line.kind !== "idle"))
+    .filter((m) => focus === null ? true : Number(m.line.room!.slice(0, 1)) === focus);
+  staffRoom.current = new Map(markers.map((m) => [m.p.id, m.line.room!]));
   const staffName = (id: string | null) => (id ? s.staff.find((p) => p.id === id)?.name.split(" ")[0] : undefined);
   const focused = wings.find((w) => w.no === focus) ?? null;
 
@@ -149,6 +167,23 @@ export function ResortMapView({
               )),
             ];
           })}
+
+          {/* staff wristbands: where each attendant is now; SOS pulses */}
+          {markers.map(({ p, line }) => (
+            <button
+              key={p.id}
+              type="button"
+              className={cn("rm-staff", `rm-staff-${line.kind}`)}
+              ref={(el) => { if (el) staffEls.current.set(p.id, el); else staffEls.current.delete(p.id); }}
+              onClick={() => line.room && onOpen(line.room)}
+              title={`${p.name} · ${line.text}`}
+              aria-label={`${p.name}: ${line.text}. Open room ${line.room}`}
+            >
+              {line.kind === "sos" ? <Sos aria-hidden="true" /> : <Watch aria-hidden="true" />}
+              <span>{p.initials}</span>
+              <small>{line.kind === "sos" ? "SOS" : line.kind === "walking" ? "on the way" : line.kind === "paused" ? "paused" : "cleaning"}</small>
+            </button>
+          ))}
 
           {/* room labels: focused wing only */}
           {focused && (byWing.get(focused.no) ?? []).map((r) => {

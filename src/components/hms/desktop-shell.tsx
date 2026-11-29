@@ -35,6 +35,7 @@ import { RoomDrawer } from "./room-drawer";
 import { NotificationBell } from "./notifications";
 import { StaffAvatar } from "./illustrations";
 import { SidebarMandala } from "./mandala";
+import { AssistantButton, SosBanner, useSmartEngine } from "./smart-panels";
 
 const navItems = [
   { to: "/app/board", label: "Live Board", icon: LayoutGrid },
@@ -125,6 +126,7 @@ export function DesktopShell({ title, eyebrow, children }: { title: string; eyeb
   const persona = (personas.includes(s.desktopPersona) ? s.desktopPersona : "Manager") as keyof typeof personaNav;
   const allowed = personaNav[persona];
   const followUps = s.reservations.filter((r) => needsFollowUp(s, r)).length;
+  useSmartEngine();
 
   const changePersona = (next: Persona) => {
     hms.setPersona("desktop", next);
@@ -191,9 +193,13 @@ export function DesktopShell({ title, eyebrow, children }: { title: string; eyeb
             {pathname !== "/app/board" ? (
               <div className="desktop-page-heading">
                 <div><h1>{title}</h1><p>{eyebrow}</p></div>
-                <NotificationBell />
+                <div className="heading-tools">
+                  <AssistantButton onOpenRoom={setOpenRoom} />
+                  <NotificationBell />
+                </div>
               </div>
             ) : null}
+            <SosBanner />
             {children}
           </main>
         </div>

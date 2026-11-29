@@ -38,6 +38,8 @@ import {
 import { cn } from "@/lib/utils";
 import { useDesktop } from "./desktop-shell";
 import { arrivalRisk } from "./readiness";
+import { smart } from "@/lib/smart-engine";
+import { wingLabel } from "@/lib/demo-data";
 
 /** The one action that resolves an escalation, shown on its notification. */
 export function EscalationAction({
@@ -95,6 +97,8 @@ type NoteItem = {
   room: string;
   alert?: Escalation;
   link?: "/app/reservations";
+  /** At-risk arrival the manager can fix (rush the room). */
+  fix?: string;
 };
 
 /** Everything that used to sit in "Needs you now", plus reception request updates. Front Desk sees guest-facing items only. */
@@ -102,7 +106,20 @@ export function notificationItems(s: HmsState): NoteItem[] {
   const now = demoNow(s);
   const frontDesk = s.desktopPersona === "Front Desk";
   const items: NoteItem[] = [];
-  const esc = frontDesk ? [] : escalations(s);
+  // Reception sees long-DND welfare checks too (guest-side signal, #27); queue SLAs stay with the manager.
+  const esc = frontDesk ? escalations(s).filter((e) => e.kind === "DND_WELFARE") : escalations(s);
+  for (const a of s.sos.filter((x) => x.status !== "resolved")) {
+    const room = s.rooms.find((r) => r.number === a.room);
+    items.push({
+      id: `sos-${a.id}`,
+      rank: -1,
+      tone: "error",
+      icon: AlertTriangle,
+      title: `SOS · ${staffName(s, a.staffId)}`,
+      detail: `${room ? `${wingLabel(room.floor)}, near Room ${room.number}` : "Last wristband tap"} · ${a.status === "security" ? "security on the way" : `${Math.max(0, now - a.at)} min ago`}`,
+      room: a.room,
+    });
+  }
   const escRooms = new Set(esc.filter((e) => e.kind === "QUEUE_SLA").map((e) => e.room));
   for (const e of esc) {
     items.push({
@@ -144,8 +161,9 @@ export function notificationItems(s: HmsState): NoteItem[] {
           tone: "info",
           icon: CalendarClock,
           title: `${r.vip ? "VIP arrival" : "Arrival"} ${fmtTime(risk.eta)} at risk`,
-          detail: `${r.arrival.guest} · Room ${r.number} ${risk.readyAt === null ? `is ${statusMeta[displayStatus(r, s.settings)].label.toLowerCase()}` : `estimated ready ${fmtTime(risk.readyAt)}`}`,
+          detail: `${r.arrival.guest} · Room ${r.number} ${risk.readyAt === null ? `is ${statusMeta[displayStatus(r, s.settings)].label.toLowerCase()}` : `predicted ready ${fmtTime(risk.readyAt)} · ${risk.confidence}%`}`,
           room: r.number,
+          ...(frontDesk || r.rush || risk.readyAt === null ? {} : { fix: r.number }),
         });
       }
     }
@@ -282,6 +300,18 @@ export function NotificationBell({ onPhoto = false }: { onPhoto?: boolean }) {
                             }}
                           >
                             Room {item.room}
+                          </Button>
+                        ) : null}
+                        {item.fix ? (
+                          <Button
+                            variant="hmsPrimary"
+                            size="hmsSm"
+                            onClick={() => {
+                              const to = smart.rushRoom(item.fix!, actor);
+                              toast.success(`Room ${item.fix} is next on ${to}'s list`, { duration: 3000 });
+                            }}
+                          >
+                            Fix
                           </Button>
                         ) : null}
                         {item.alert ? (

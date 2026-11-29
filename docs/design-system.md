@@ -127,7 +127,17 @@ Defined once in `statusMeta` (`src/lib/demo-data.ts`) and rendered by `StatusChi
 - **Map stage** (`.resort-map-stage`): 70vh (520–780px), dark walnut `#2b211b` behind the WebGL canvas. Overlays use the map's own dark glass (`rgba(43,33,27,.8)`, brass hairline `#f2c879`), not the page cards, so they read on the photo-real scene.
 - **Wing label** (`.rm-wing`): wing name (display serif) + room range, then one pill per kind of work left using the normal `status-*` tints with icon + count + word. Extra groups of the same wing get a small name tag (`.rm-wing-mini`).
 - **Room label** (`.rm-room`): status icon + room number in the status tint; the status word (and the attendant while cleaning) appears on hover/focus and on the room whose drawer is open (`.rm-room-open`, brass ring). The **status key** (`.resort-map-legend`, bottom right) names each icon with its count, so status is never colour alone. Labels nudge to the nearest free spot so they never overlap.
+- **Wristband marker** (`.rm-staff`): navy pill with watch icon + initials + state word (cleaning, paused, on the way); SOS turns red with the `sos` icon, the word "SOS" and a pulse (no pulse under reduced motion). Click opens the room.
 - Status roof colours on the 3D buildings are not used (owner: looked cartoonish).
+## 7·2. Added 2026-11-29 (smart resort, `smart-panels.tsx`)
+- **SOS banner** (`.sos-banner`): 2px terracotta border, pulsing SOS disc (stops under reduced motion), name + wing + room + time, Call / Send security / Resolved. Amber variant `.sos-banner-security` once security is on the way.
+- **Prediction chip** (`.predict-chip` + `.predict-ready|ontrack|tight|late`): icon + "Ready by 13:40 · 92%" (+ risk word in the drawer).
+- **Presence tag** (`.tile-presence`): person icon "In" / open-door icon "Out 42m" on occupied room tiles.
+- **Live line** (`.live-line` + `.live-cleaning|paused|walking|idle|sos`): dot + words in Team Progress.
+- **Minibar box / Guest likes** (`.minibar-box`, `.guest-likes`): drawer cards in the `ai-check` family; preferences as brass pills.
+- **Autopilot panel** (`.autopilot-panel`, `.autopilot-feed`): time · move · reason · Undo.
+- **Morning briefing** (`.briefing-card`): brass-wash card, sun mark, numbered lines typed once per session.
+- **Assistant** (`.assistant-trigger`, `.assistant-*`): "Ask Riwaq AI" pill next to the bell (glass-navy on the photo); right sheet with chat bubbles, row lists, action buttons, suggestion chips.
 
 ## 7a. Pictures and illustrations
 Art lives in `illustrations.tsx`. Scene and room photos are AI-generated WebP files in `src/assets/photos/` (fictional property, no people, no text, no real hotel); pictograms, job pictures and empty states are original inline SVG. Staff avatars show the uploaded photo, else a sample human portrait from randomuser.me (`portraitFor`, same picking rule as Eman's staff app), else the illustrated SVG avatar if the image fails to load. No stock or real hotel imagery, in the juss/brass/mud palette plus a night palette (`--night-*`) for the login and welcome hero.
