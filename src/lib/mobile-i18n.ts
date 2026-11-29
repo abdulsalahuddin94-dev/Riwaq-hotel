@@ -97,7 +97,6 @@ const roleAr: Record<Role, string> = {
   MANAGER: "مديرة العمليات",
   FRONT_DESK: "الاستقبال",
   ENGINEER: "فني صيانة",
-  ADMIN: "مسؤول النظام",
 };
 
 const categoryAr: Record<WorkOrder["category"], string> = {
@@ -169,7 +168,6 @@ const staffAr: Record<string, string> = {
   "Reem Al Dosari": "ريم الدوسري",
   "Mansoor Al Balushi": "منصور البلوشي",
   "Yousef Al Kuwari": "يوسف الكواري",
-  "Khalid Al Otaibi": "خالد العتيبي",
 };
 
 const guestAr: Record<string, string> = {

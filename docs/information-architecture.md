@@ -5,7 +5,7 @@ How Riwaq organises people, places, work and status. The **sitemap** (`sitemap.m
 ## 1. Two surfaces, split by job
 | Surface | URL prefix | Device | Who | Mental model |
 |---|---|---|---|---|
-| Operations console | `/app/*` | Desktop | Manager, Front Desk, Admin | "Watch the whole property, act on exceptions." |
+| Operations console | `/app/*` | Desktop | Manager, Front Office | "Watch the whole property, act on exceptions." |
 | Field app | `/m/*` | Phone (glove-friendly) | Attendant, Engineer | "My next job, done right, in few taps." |
 
 The mobile app is **mobile-native**, not a responsive copy of the console. Each persona gets its own bottom tabs (see `sitemap.md`).
@@ -47,11 +47,11 @@ The board shows one **derived** display status (`RoomStatus`): `READY`, `AWAITIN
 | Escalation | derived from SLAs and anomalies (queue SLA, DND welfare) | System | Notification bell |
 | Guest request | `pending → acknowledged → completed` (or `cancelled` by reception) | Front Desk | Front Desk page, bell (reception), the room attendant's phone alerts |
 | Reservation | `expected → checked_in` / `no_show` / `cancelled`; follow-ups logged | Front Desk | `/app/reservations`, bell, room arrival on the board once a room is assigned |
-| User | active / deactivated; PIN or temporary password shown once | Manager / Admin | `/app/users`, staff app sign-in |
+| User | active / deactivated; PIN or temporary password shown once | Manager | `/app/users`, staff app sign-in |
 | Audit event | append-only | Every action | Event log dialog |
 
 ## 5. People and permissions
-Roles in code: `ATTENDANT`, `MANAGER`, `FRONT_DESK`, `ENGINEER`, `ADMIN`. `ENGINEER` stays in the data but is not offered on the Users page or the staff sign-in since 2026-11-18 (maintenance isn't in the staff app). Users are created on `/app/users`: staff-app jobs sign in with job → photo → PIN (PD-01), dashboard jobs with email. Desktop personas: Manager, Front Desk, Admin. Mobile personas: Attendant, Supervisor. The spec's capability model (§6) is the target; the demo enforces only simple role checks client-side. Key rule not yet enforced: a supervisor must not approve their own cleaning (`decision-log.md`, known gaps).
+Roles in code: `ATTENDANT`, `MANAGER`, `FRONT_DESK` (shown as Front Office), `ENGINEER`. `ADMIN` was removed on 2026-11-29: the dashboard has two accounts, Manager and Front Office, and the Manager holds Users. `ENGINEER` stays in the data but is not offered on the Users page or the staff sign-in since 2026-11-18 (maintenance isn't in the staff app). Users are created on `/app/users`: staff-app jobs sign in with job → photo → PIN (PD-01), dashboard jobs with email. Desktop personas: Manager, Front Office. Mobile persona: Attendant. The spec's capability model (§6) is the target; the demo enforces only simple role checks client-side. Key rule not yet enforced: a supervisor must not approve their own cleaning (`decision-log.md`, known gaps).
 
 ## 6. Navigation principles
 - The console opens on the Live Board. What needs someone now lives in the **notification bell** on every page (2026-11-18), not in a strip on the board.

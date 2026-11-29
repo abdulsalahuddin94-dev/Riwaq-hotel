@@ -409,7 +409,6 @@ const uniform: Record<Staff["role"], string> = {
   MANAGER: "#2E3A4F",
   FRONT_DESK: "#6B3F4C",
   ENGINEER: "#3E5468",
-  ADMIN: "#4A4A4A",
 };
 
 /** Illustrated staff portrait. Always shown with the person's name next to it. */

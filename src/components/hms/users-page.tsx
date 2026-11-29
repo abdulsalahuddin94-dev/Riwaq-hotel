@@ -39,7 +39,7 @@ import { StaffAvatar } from "./illustrations";
  * Maintenance isn't in the staff app yet, so the Engineer role is not offered here (owner, 2026-11-18).
  * There is no supervisor role: rooms are inspected by the AI photo check (owner, 2026-11-29).
  */
-const ROLE_ORDER: Role[] = ["ATTENDANT", "FRONT_DESK", "MANAGER", "ADMIN"];
+const ROLE_ORDER: Role[] = ["ATTENDANT", "FRONT_DESK", "MANAGER"];
 
 type RoleFilter = "all" | Role;
 type SecretInfo = {
@@ -339,7 +339,7 @@ function UserForm({
         <DialogDescription>
           {user
             ? "Changes show on the staff app and this dashboard right away."
-            : "Housekeeping signs in on the staff app with a 4-digit PIN. Front desk, managers and admins sign in here with their email."}
+            : "Housekeeping signs in on the staff app with a 4-digit PIN. Front office and managers sign in here with their email."}
         </DialogDescription>
       </DialogHeader>
       <form className="form-grid form-grid-2" onSubmit={submit} noValidate>

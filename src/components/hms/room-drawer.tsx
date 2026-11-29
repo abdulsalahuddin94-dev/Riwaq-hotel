@@ -49,7 +49,7 @@ function RoomDrawerBody({ number }: { number: string }) {
   const inspection = lastInspection(room);
   const minutes = activeMinutes(s, room);
   const attendants = s.staff.filter((p) => p.active !== false && p.role === "ATTENDANT");
-  const isManager = persona === "Manager" || persona === "Admin";
+  const isManager = persona === "Manager";
   const isFrontDesk = persona === "Front Desk" || persona === "Manager";
   /** Reception sees the AI-verified state only; details stay with the manager (owner, 2026-11-18; AI since 2026-11-29). */
   const lite = persona === "Front Desk";
