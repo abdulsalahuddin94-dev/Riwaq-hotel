@@ -103,6 +103,7 @@ Defined once in `statusMeta` (`src/lib/demo-data.ts`) and rendered by `StatusChi
 | Arrivals timeline | `arrivals-timeline.tsx` | `.arr-*` |
 | Front desk today strip and panels | `front-desk-calendar.tsx`, `desktop-pages.tsx` (`ReceptionPanels`) | `.fd-kpis`, `.fd-occ`, `.fd-below` |
 | Booking calendar (tape chart): sticky day header with free count, sticky room column with live status, half-day bars, ghost while dragging, resize handle | `front-desk-calendar.tsx` | `.tc-*` |
+| Calendar helpers: hover card (`.tc-card`), empty-night "+ Book" hint (`.tc-hint`), room-ready / being-prepared marker on arrival bars (`.tc-ready`, `.tc-wait`), initials on short bars (`.tc-bar-narrow`), clickable day headers (`button.tc-day`); nights shown = what fits (7–14) | `front-desk-calendar.tsx` | `.tc-*` |
 | Booking states (always colour + icon + words): arrives today = orange, in house = navy, departs today = sky, confirmed = sand, not arrived = red outline, checked out = grey, no room yet = white outline, out of order = hatched | `booking-dialogs.tsx` `barMeta` | `.bar-*` |
 | Booking dialogs: availability list, room-type cards with price, folio lines, now-vs-after table, conflict box with free alternatives | `booking-dialogs.tsx` | `.avail-*`, `.type-card*`, `.folio-*`, `.change-compare`, `.conflict-*` |
 | Reports charts | `reports-page.tsx` (Recharts) | `.chart-*`, `.report-*` |

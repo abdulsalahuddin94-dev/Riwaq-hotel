@@ -3,7 +3,9 @@ import {
   BedDouble,
   CalendarDays,
   ChevronDown,
+  CheckCircle2,
   ChevronRight,
+  Clock,
   Crown,
   LogIn,
   LogOut,
@@ -20,6 +22,7 @@ import {
   daysBetween,
   DEMO_DATE,
   fmtDay,
+  fmtQar,
   isWeekendNight,
   type Reservation,
   type Room,
@@ -31,6 +34,7 @@ import {
 import {
   displayStatus,
   holdsInventory,
+  isReady,
   type HmsState,
   resEnd,
   roomConflicts,
@@ -38,7 +42,7 @@ import {
   useHms,
 } from "@/lib/hms-store";
 import { cn } from "@/lib/utils";
-import { barMeta, barState, BookingLayer, bookingUi, useBookingUi } from "./booking-dialogs";
+import { barMeta, barState, BookingLayer, bookingUi, resTotal, useBookingUi } from "./booking-dialogs";
 import { QueueGuestDialog } from "./desktop-dialogs";
 import { DesktopShell, useDesktop } from "./desktop-shell";
 import { ReceptionPanels } from "./desktop-pages";
@@ -53,7 +57,10 @@ export function FrontDeskPage() {
   );
 }
 
-const DAYS = 14;
+/** Show as many nights as fit (one to two weeks) so the calendar never scrolls sideways on a laptop. */
+const MAX_DAYS = 14;
+const MIN_DAYS = 7;
+const MIN_DAY_W = 76;
 const ROOM_COL = 220;
 const ROW_H = 48;
 type Focus = "all" | "arrivals" | "departures" | "inhouse" | "free";
@@ -157,18 +164,46 @@ function Calendar({
   const [query, setQuery] = useState("");
   const [collapsed, setCollapsed] = useState<Record<number, boolean>>({});
   const [dw, setDw] = useState(64);
+  const [nDays, setNDays] = useState(MAX_DAYS);
+  const [hover, setHover] = useState<{ res: Reservation; x: number; y: number; below: boolean } | null>(null);
+  const [hoverCell, setHoverCell] = useState<{ room: string; idx: number } | null>(null);
   const [drag, setDrag] = useState<Drag | null>(null);
   const dragRef = useRef<Drag | null>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
   const daysRef = useRef<HTMLDivElement>(null);
-  const days = useMemo(() => Array.from({ length: DAYS }, (_, i) => addDays(start, i)), [start]);
-  const end = addDays(start, DAYS);
+  const days = useMemo(() => Array.from({ length: nDays }, (_, i) => addDays(start, i)), [start, nDays]);
+  const step = Math.min(7, nDays - 1);
+
+  // Keyboard: N new booking, A availability, T today, ← → move the window (not while typing).
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement | null;
+      if (e.ctrlKey || e.metaKey || e.altKey || t?.closest("input, select, textarea, [role=dialog]")) return;
+      if (ui.dialog || ui.sheet) return;
+      const k = e.key.toLowerCase();
+      if (k === "n") bookingUi.open({ kind: "new", prefill: {} });
+      else if (k === "a") bookingUi.open({ kind: "availability" });
+      else if (k === "t") setStart(addDays(today, -1));
+      else if (e.key === "ArrowRight") setStart((v) => addDays(v, step));
+      else if (e.key === "ArrowLeft") setStart((v) => addDays(v, -step));
+      else return;
+      e.preventDefault();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [ui.dialog, ui.sheet, step, today]);
+  const end = addDays(start, nDays);
 
   // Fit the two weeks to the panel width.
   useLayoutEffect(() => {
     const el = wrapRef.current;
     if (!el) return;
-    const fit = () => setDw(Math.max(76, Math.floor((el.clientWidth - ROOM_COL - 2) / DAYS)));
+    const fit = () => {
+      const avail = el.clientWidth - ROOM_COL - 2;
+      const n = Math.max(MIN_DAYS, Math.min(MAX_DAYS, Math.floor(avail / MIN_DAY_W)));
+      setNDays(n);
+      setDw(Math.max(56, Math.floor(avail / n)));
+    };
     fit();
     const ro = new ResizeObserver(fit);
     ro.observe(el);
@@ -249,6 +284,8 @@ function Calendar({
 
   /* ── Pointer interactions ── */
   const begin = (d: Drag) => {
+    setHover(null);
+    setHoverCell(null);
     dragRef.current = d;
     setDrag(d);
     const move = (e: PointerEvent) => {
@@ -256,7 +293,7 @@ function Calendar({
       if (!cur) return;
       let next: Drag;
       if (cur.kind === "select") {
-        next = { ...cur, to: Math.max(0, Math.min(DAYS - 1, dayAt(e.clientX))) };
+        next = { ...cur, to: Math.max(0, Math.min(nDays - 1, dayAt(e.clientX))) };
       } else {
         const dx = Math.round((e.clientX - cur.x0) / dw);
         const over = roomAt(e.clientX, e.clientY);
@@ -317,7 +354,7 @@ function Calendar({
   const onRowDown = (e: React.PointerEvent, room: Room) => {
     if (e.button !== 0 || (e.target as HTMLElement).closest(".tc-bar")) return;
     const idx = dayAt(e.clientX);
-    if (idx < 0 || idx >= DAYS) return;
+    if (idx < 0 || idx >= nDays) return;
     e.preventDefault();
     begin({ kind: "select", room: room.number, from: idx, to: idx, x0: e.clientX });
   };
@@ -336,8 +373,8 @@ function Calendar({
     const a = daysBetween(start, arrival) + 0.5;
     const b = daysBetween(start, addDays(arrival, nights)) + 0.5;
     const left = Math.max(0, a) * dw;
-    const right = Math.min(DAYS, b) * dw;
-    return { left, width: Math.max(0, right - left), clipL: a < 0, clipR: b > DAYS };
+    const right = Math.min(nDays, b) * dw;
+    return { left, width: Math.max(0, right - left), clipL: a < 0, clipR: b > nDays };
   };
 
   const ghostFor = (roomNo: string | null) => {
@@ -366,6 +403,17 @@ function Calendar({
     );
   };
 
+  /** Empty night under the pointer: shows it can be booked, which teaches drag-to-book without a help line. */
+  const bookHint = (roomNo: string, idx: number) => {
+    const d = addDays(start, idx);
+    if (idx < 0 || idx >= nDays || d < today || !roomConflicts(s, roomNo, d, 1).free) return null;
+    return (
+      <div className="tc-hint" style={{ left: idx * dw + 3, width: dw - 6 }} aria-hidden="true">
+        <Plus /> Book
+      </div>
+    );
+  };
+
   const renderBar = (r: Reservation) => {
     const box = barBox(r.arrivalDate, r.nights);
     if (box.width <= 0) return null;
@@ -374,17 +422,27 @@ function Calendar({
     const I = meta.icon;
     const dragging = drag && drag.kind !== "select" && drag.res.id === r.id && drag.moved;
     const dim = q ? !matches(r) : false;
-    const label = `${r.guestName}, ${meta.label}, ${fmtDay(r.arrivalDate)} to ${fmtDay(resEnd(r))}, ${r.nights} night${r.nights > 1 ? "s" : ""}${r.vip ? ", VIP" : ""}`;
+    const narrow = box.width < 84;
+    const room = r.roomId ? s.rooms.find((x) => x.number === r.roomId) : undefined;
+    const waitingRoom = (st === "arriving" || st === "late") && room;
+    const roomReady = waitingRoom ? isReady(s, room) : false;
+    const label = `${r.guestName}, ${meta.label}${waitingRoom ? (roomReady ? ", room ready" : ", room being prepared") : ""}, ${fmtDay(r.arrivalDate)} to ${fmtDay(resEnd(r))}, ${r.nights} night${r.nights > 1 ? "s" : ""}${r.vip ? ", VIP" : ""}`;
     return (
       <button
         key={r.id}
         type="button"
         data-res={r.id}
-        className={cn("tc-bar", `bar-${st}`, box.clipL && "tc-clip-l", box.clipR && "tc-clip-r", dragging && "tc-bar-dragging", dim && "tc-bar-dim", ui.sheet === r.id && "tc-bar-on")}
+        className={cn("tc-bar", `bar-${st}`, narrow && "tc-bar-narrow", box.clipL && "tc-clip-l", box.clipR && "tc-clip-r", dragging && "tc-bar-dragging", dim && "tc-bar-dim", ui.sheet === r.id && "tc-bar-on")}
         style={{ left: box.left + 1, width: box.width - 2 }}
-        title={label}
         aria-label={label}
         onPointerDown={(e) => onBarDown(e, r)}
+        onPointerEnter={(e) => {
+          if (dragRef.current) return;
+          const rect = e.currentTarget.getBoundingClientRect();
+          setHoverCell(null);
+          setHover({ res: r, x: Math.min(window.innerWidth - 300, Math.max(12, rect.left)), y: rect.top < 260 ? rect.bottom + 8 : rect.top - 8, below: rect.top < 260 });
+        }}
+        onPointerLeave={() => setHover((h) => (h?.res.id === r.id ? null : h))}
         onKeyDown={(e) => {
           if (e.key === "Enter" || e.key === " ") {
             e.preventDefault();
@@ -393,40 +451,41 @@ function Calendar({
         }}
       >
         <I aria-hidden="true" />
-        <span>{r.guestName.replace(/^(Mr\.|Ms\.|Mrs\.|Dr\.|Sheikh) /, "")}</span>
+        <span>{narrow ? initials(r.guestName) : r.guestName.replace(/^(Mr\.|Ms\.|Mrs\.|Dr\.|Sheikh) /, "")}</span>
         {r.vip ? <Crown aria-hidden="true" className="tc-vip" /> : null}
+        {waitingRoom ? (roomReady ? <CheckCircle2 aria-hidden="true" className="tc-ready" /> : <Clock aria-hidden="true" className="tc-wait" />) : null}
         {r.status !== "checked_out" ? <i className="tc-handle" aria-hidden="true" /> : null}
       </button>
     );
   };
 
   const hl = ui.highlight;
-  const hlBox = hl ? { left: Math.max(0, daysBetween(start, hl.from)) * dw, right: Math.min(DAYS, daysBetween(start, addDays(hl.from, hl.nights))) * dw } : null;
+  const hlBox = hl ? { left: Math.max(0, daysBetween(start, hl.from)) * dw, right: Math.min(nDays, daysBetween(start, addDays(hl.from, hl.nights))) * dw } : null;
   const todayIdx = daysBetween(start, today);
 
   return (
     <section className="content-panel tc-panel">
       <div className="tc-toolbar">
         <div className="tc-nav">
-          <Button variant="hmsGhost" size="hmsSm" aria-label="Previous week" onClick={() => setStart(addDays(start, -7))}>
+          <Button variant="hmsGhost" size="hmsSm" aria-label="Earlier dates" title="Earlier (←)" onClick={() => setStart(addDays(start, -step))}>
             <ChevronRight aria-hidden="true" className="flip-x" />
           </Button>
-          <Button variant="hmsGhost" size="hmsSm" onClick={() => setStart(addDays(today, -1))}>Today</Button>
-          <Button variant="hmsGhost" size="hmsSm" aria-label="Next week" onClick={() => setStart(addDays(start, 7))}>
+          <Button variant="hmsGhost" size="hmsSm" title="Back to today (T)" onClick={() => setStart(addDays(today, -1))}>Today</Button>
+          <Button variant="hmsGhost" size="hmsSm" aria-label="Later dates" title="Later (→)" onClick={() => setStart(addDays(start, step))}>
             <ChevronRight aria-hidden="true" />
           </Button>
           <label className="tc-jump">
             <span className="sr-only">Go to date</span>
             <input type="date" value={start} onChange={(e) => e.target.value && setStart(addDays(e.target.value, -1))} />
           </label>
-          <strong className="tc-range">{fmtDay(start)} – {fmtDay(addDays(start, DAYS - 1))}</strong>
+          <strong className="tc-range">{fmtDay(start)} – {fmtDay(addDays(start, nDays - 1))}</strong>
         </div>
         <div className="toolbar-actions tc-actions">
           <Button variant="hmsGhost" size="hmsMd" onClick={onQueue}><Zap aria-hidden="true" /> Guest waiting</Button>
-          <Button variant="hmsSecondary" size="hmsMd" onClick={() => bookingUi.open({ kind: "availability" })}>
+          <Button variant="hmsSecondary" size="hmsMd" title="Check availability (A)" onClick={() => bookingUi.open({ kind: "availability" })}>
             <CalendarDays aria-hidden="true" /> Check availability
           </Button>
-          <Button variant="hmsPrimary" size="hmsMd" onClick={() => bookingUi.open({ kind: "new", prefill: {} })}>
+          <Button variant="hmsPrimary" size="hmsMd" title="New booking (N)" onClick={() => bookingUi.open({ kind: "new", prefill: {} })}>
             <Plus aria-hidden="true" /> New booking
           </Button>
         </div>
@@ -449,7 +508,7 @@ function Calendar({
               <option key={t}>{t}</option>
             ))}
           </select>
-          <span className="tc-room-count">{shownRooms} rooms · 14 nights</span>
+          <span className="tc-room-count">{shownRooms} rooms · {nDays} nights</span>
         </div>
 
       <div className="tc-legend" aria-label="Key">
@@ -476,7 +535,7 @@ function Calendar({
       </div>
 
       <div className="tc-wrap" ref={wrapRef} style={{ ["--dw" as string]: `${dw}px`, ["--room-col" as string]: `${ROOM_COL}px`, ["--row-h" as string]: `${ROW_H}px` }}>
-        <div className="tc-grid" style={{ width: ROOM_COL + DAYS * dw }}>
+        <div className="tc-grid" style={{ width: ROOM_COL + nDays * dw }}>
           {/* Day header with what's still sellable each night */}
           <div className="tc-head">
             <div className="tc-corner">
@@ -487,11 +546,20 @@ function Calendar({
               {days.map((d) => {
                 const free = sellableOn(s, type || null, d);
                 return (
-                  <div key={d} className={cn("tc-day", d === today && "tc-today", isWeekendNight(d) && "tc-weekend", d < today && "tc-past")} style={{ width: dw }}>
+                  <button
+                    type="button"
+                    key={d}
+                    disabled={d < today}
+                    className={cn("tc-day", d === today && "tc-today", isWeekendNight(d) && "tc-weekend", d < today && "tc-past")}
+                    style={{ width: dw }}
+                    title={d < today ? undefined : `Check availability from ${fmtDay(d)}`}
+                    aria-label={`${fmtDay(d)}, ${d < today ? "past" : `${free} rooms free, check availability`}`}
+                    onClick={() => bookingUi.open({ kind: "availability", from: d })}
+                  >
                     <span>{d === today ? "Today" : fmtDay(d).split(" ")[0]}</span>
                     <strong>{Number(d.slice(8))}</strong>
                     <small className={cn(free <= 3 && "tc-low")}>{d < today ? "—" : `${free} free`}</small>
-                  </div>
+                  </button>
                 );
               })}
             </div>
@@ -499,7 +567,7 @@ function Calendar({
 
           <div className="tc-body">
             {/* overlays */}
-            {todayIdx >= 0 && todayIdx < DAYS ? <div className="tc-now" style={{ left: ROOM_COL + todayIdx * dw, width: dw }} aria-hidden="true" /> : null}
+            {todayIdx >= 0 && todayIdx < nDays ? <div className="tc-now" style={{ left: ROOM_COL + todayIdx * dw, width: dw }} aria-hidden="true" /> : null}
             {hlBox && hlBox.right > hlBox.left ? <div className="tc-hl" style={{ left: ROOM_COL + hlBox.left, width: hlBox.right - hlBox.left }} aria-hidden="true" /> : null}
 
             {lanes.length ? (
@@ -541,7 +609,18 @@ function Calendar({
                               <span className="tc-room-type">{room.type}</span>
                               <StatusChip status={st} compact />
                             </button>
-                            <div className="tc-cells" data-room={room.number} onPointerDown={(e) => onRowDown(e, room)}>
+                            <div
+                              className="tc-cells"
+                              data-room={room.number}
+                              onPointerDown={(e) => onRowDown(e, room)}
+                              onPointerMove={(e) => {
+                                if (dragRef.current || (e.target as HTMLElement).closest(".tc-bar")) return setHoverCell(null);
+                                const idx = dayAt(e.clientX);
+                                if (hoverCell?.room !== room.number || hoverCell.idx !== idx) setHoverCell({ room: room.number, idx });
+                              }}
+                              onPointerLeave={() => setHoverCell(null)}
+                            >
+                              {hoverCell?.room === room.number && !drag ? bookHint(room.number, hoverCell.idx) : null}
                               {room.block ? (
                                 (() => {
                                   const box = barBox(today, 2);
@@ -566,8 +645,43 @@ function Calendar({
           </div>
         </div>
       </div>
+      {hover && !drag ? <HoverCard s={s} res={hover.res} x={hover.x} y={hover.y} below={hover.below} /> : null}
     </section>
   );
+}
+
+function HoverCard({ s, res, x, y, below }: { s: HmsState; res: Reservation; x: number; y: number; below: boolean }) {
+  const st = barState(s, res);
+  const meta = barMeta[st];
+  const I = meta.icon;
+  const room = res.roomId ? s.rooms.find((r) => r.number === res.roomId) : undefined;
+  return (
+    <div className={cn("tc-card", below && "tc-card-below")} style={{ left: x, top: y }} role="tooltip">
+      <span className={cn("bar-state", `bar-${st}`)}><I aria-hidden="true" /> {meta.label}</span>
+      <strong>
+        {res.vip ? <Crown aria-label="VIP" className="arrival-vip" /> : null}
+        {res.guestName}
+      </strong>
+      <span>{fmtDay(res.arrivalDate)} → {fmtDay(resEnd(res))} · {res.nights} night{res.nights > 1 ? "s" : ""} · {res.guests} guest{res.guests > 1 ? "s" : ""}</span>
+      <span>{room ? `Room ${room.number} · ${room.type}` : `${res.roomType} · no room yet`} · {fmtQar(resTotal(res))}</span>
+      {room && (st === "arriving" || st === "late") ? (
+        <span className="tc-card-room">Room now <StatusChip status={displayStatus(room, s.settings)} compact /></span>
+      ) : null}
+      {res.notes ? <small>{res.notes}</small> : null}
+      <small className="tc-card-tip">{res.status === "checked_out" ? "" : "Click to open · drag to move · drag the end to change nights"}</small>
+    </div>
+  );
+}
+
+/** "Ms. Emma Clark" → "EC": short bars still say whose stay it is (full details in the hover card). */
+function initials(name: string) {
+  return name
+    .replace(/^(Mr\.|Ms\.|Mrs\.|Dr\.|Sheikh) /, "")
+    .split(" ")
+    .filter((w) => w && w !== "Al")
+    .map((w) => w[0])
+    .slice(0, 2)
+    .join("");
 }
 
 /** Stack bookings that have no room yet into as few lanes as possible. */
