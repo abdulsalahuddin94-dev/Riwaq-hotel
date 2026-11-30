@@ -4,6 +4,7 @@ import {
   CalendarDays,
   ChevronDown,
   CheckCircle2,
+  ChevronLeft,
   ChevronRight,
   Clock,
   Crown,
@@ -11,12 +12,15 @@ import {
   LogOut,
   Plus,
   Search,
+  Today,
   Wrench,
   X,
   Zap,
 } from "./msym";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { Calendar as DayGrid } from "@/components/ui/calendar";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import {
   addDays,
   daysBetween,
@@ -466,20 +470,13 @@ function Calendar({
   return (
     <section className="content-panel tc-panel">
       <div className="tc-toolbar">
-        <div className="tc-nav">
-          <Button variant="hmsGhost" size="hmsSm" aria-label="Earlier dates" title="Earlier (←)" onClick={() => setStart(addDays(start, -step))}>
-            <ChevronRight aria-hidden="true" className="flip-x" />
-          </Button>
-          <Button variant="hmsGhost" size="hmsSm" title="Back to today (T)" onClick={() => setStart(addDays(today, -1))}>Today</Button>
-          <Button variant="hmsGhost" size="hmsSm" aria-label="Later dates" title="Later (→)" onClick={() => setStart(addDays(start, step))}>
-            <ChevronRight aria-hidden="true" />
-          </Button>
-          <label className="tc-jump">
-            <span className="sr-only">Go to date</span>
-            <input type="date" value={start} onChange={(e) => e.target.value && setStart(addDays(e.target.value, -1))} />
-          </label>
-          <strong className="tc-range">{fmtDay(start)} – {fmtDay(addDays(start, nDays - 1))}</strong>
-        </div>
+        <DateNavigator
+          start={start}
+          nDays={nDays}
+          step={step}
+          today={today}
+          onStart={setStart}
+        />
         <div className="toolbar-actions tc-actions">
           <Button variant="hmsGhost" size="hmsMd" onClick={onQueue}><Zap aria-hidden="true" /> Guest waiting</Button>
           <Button variant="hmsSecondary" size="hmsMd" title="Check availability (A)" onClick={() => bookingUi.open({ kind: "availability" })}>
@@ -693,4 +690,160 @@ function packLanes(list: Reservation[]) {
     else lanes.push([r]);
   }
   return lanes;
+}
+
+/* ---------- Date navigator ---------- */
+
+const isoToDate = (iso: string) => {
+  const [y, m, d] = iso.split("-").map(Number);
+  return new Date(y!, m! - 1, d!);
+};
+const dateToIso = (d: Date) =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const fmtShort = (iso: string, withYear = false) => {
+  const d = isoToDate(iso);
+  return `${d.getDate()} ${MONTHS[d.getMonth()]}${withYear ? ` ${d.getFullYear()}` : ""}`;
+};
+const fmtWeekday = (iso: string) => `${WEEKDAYS[isoToDate(iso).getDay()]} ${fmtShort(iso)}`;
+
+/**
+ * Toolbar date control: one segmented group (earlier · Today · later) and a range button that
+ * opens the design-system calendar. The picked day becomes the window's second column, so the
+ * night before stays in view for departures (same rule as the Today button).
+ */
+function DateNavigator({
+  start,
+  nDays,
+  step,
+  today,
+  onStart,
+}: {
+  start: string;
+  nDays: number;
+  step: number;
+  today: string;
+  onStart: (iso: string) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const focus = addDays(start, 1);
+  const last = addDays(start, nDays - 1);
+  const [month, setMonth] = useState(() => isoToDate(focus));
+  const atToday = focus === today;
+  const todayInView = today >= start && today <= last;
+  const go = (iso: string) => {
+    onStart(addDays(iso, -1));
+    setOpen(false);
+  };
+
+  // Gulf weekend: a Thursday arrival (Thu and Fri nights carry the weekend rate).
+  const thu = addDays(today, (4 - isoToDate(today).getDay() + 7) % 7);
+  const t = isoToDate(today);
+  const presets: { label: string; iso: string; note?: string }[] = [];
+  for (const p of [
+    { label: "Today", iso: today },
+    { label: "Tomorrow", iso: addDays(today, 1) },
+    { label: "This weekend", iso: thu },
+    { label: "In a week", iso: addDays(today, 7) },
+    { label: "Next month", iso: dateToIso(new Date(t.getFullYear(), t.getMonth() + 1, 1)) },
+  ]) {
+    const same = presets.find((q) => q.iso === p.iso);
+    if (same) same.note = p.label.toLowerCase();
+    else presets.push(p);
+  }
+  const sameYear = start.slice(0, 4) === last.slice(0, 4);
+
+  return (
+    <div className="dn" role="group" aria-label="Dates on the calendar">
+      <div className="dn-seg">
+        <button type="button" className="dn-step" aria-label={`Back ${step} days`} title={`Back ${step} days (←)`} onClick={() => onStart(addDays(start, -step))}>
+          <ChevronLeft aria-hidden="true" />
+        </button>
+        <button
+          type="button"
+          className="dn-today"
+          aria-current={atToday ? "date" : undefined}
+          title="Back to today (T)"
+          onClick={() => onStart(addDays(today, -1))}
+        >
+          Today
+        </button>
+        <button type="button" className="dn-step" aria-label={`Forward ${step} days`} title={`Forward ${step} days (→)`} onClick={() => onStart(addDays(start, step))}>
+          <ChevronRight aria-hidden="true" />
+        </button>
+      </div>
+
+      <Popover
+        open={open}
+        onOpenChange={(o) => {
+          setOpen(o);
+          if (o) setMonth(isoToDate(focus));
+        }}
+      >
+        <PopoverTrigger asChild>
+          <button type="button" className="dn-range" aria-label={`Showing ${fmtDay(start)} to ${fmtDay(last)}. Pick a date`}>
+            <CalendarDays aria-hidden="true" className="dn-cal-icon" />
+            <span className="dn-range-text">
+              {fmtShort(start, !sameYear)} – {fmtShort(last, true)}
+            </span>
+            <span className="dn-nights">{nDays} days</span>
+            <ChevronDown aria-hidden="true" className="dn-caret" />
+          </button>
+        </PopoverTrigger>
+        <PopoverContent align="start" sideOffset={8} className="dn-pop" data-platform="desktop">
+          <div className="dn-presets" role="list" aria-label="Jump to">
+            <span className="dn-eyebrow">Jump to</span>
+            {presets.map((p) => (
+              <button
+                key={p.label}
+                type="button"
+                role="listitem"
+                className="dn-preset"
+                aria-current={p.iso === focus ? "true" : undefined}
+                onClick={() => go(p.iso)}
+              >
+                <span>{p.label}</span>
+                <small>{fmtWeekday(p.iso)}{p.note ? ` · ${p.note}` : ""}</small>
+              </button>
+            ))}
+          </div>
+          <div className="dn-picker">
+            <DayGrid
+              mode="range"
+              className="dn-grid"
+              month={month}
+              onMonthChange={setMonth}
+              selected={{ from: isoToDate(start), to: isoToDate(last) }}
+              onSelect={(_, day) => go(dateToIso(day))}
+              today={isoToDate(today)}
+              weekStartsOn={0}
+              fixedWeeks
+              modifiers={{ weekend: { dayOfWeek: [4, 5] } }}
+              modifiersClassNames={{ weekend: "dn-weekend" }}
+              components={{
+                Chevron: ({ orientation, className }) =>
+                  orientation === "left" ? (
+                    <ChevronLeft aria-hidden="true" className={className} />
+                  ) : orientation === "right" ? (
+                    <ChevronRight aria-hidden="true" className={className} />
+                  ) : (
+                    <ChevronDown aria-hidden="true" className={className} />
+                  ),
+              }}
+            />
+            <div className="dn-foot">
+              <span className="dn-key"><i className="dn-key-view" aria-hidden="true" /> On screen</span>
+              <span className="dn-key"><i className="dn-key-wknd" aria-hidden="true" /> Thu–Fri weekend rate</span>
+              {!todayInView ? (
+                <button type="button" className="dn-foot-today" onClick={() => go(today)}>
+                  <Today aria-hidden="true" /> Back to today
+                </button>
+              ) : null}
+            </div>
+          </div>
+        </PopoverContent>
+      </Popover>
+    </div>
+  );
 }
