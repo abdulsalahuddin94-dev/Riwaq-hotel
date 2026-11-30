@@ -16,6 +16,12 @@ Use `@<login>` of the person who asked for the change, even when Claude wrote th
 
 ---
 
+## 2026-11-30 · Front Desk date navigator on the design system · @abdulsalahuddin94-dev
+- **What:** Replaced the calendar toolbar's loose arrows, Today button and browser date input (`mm/dd/yyyy`, the browser's own blue picker) with one **date navigator**: a joined earlier · Today · later control and a range button ("22 Sep – 4 Oct 2026 · 13 days"). The range button opens the design-system calendar (shadcn `Calendar` in a `Popover`): the days on screen are shaded, today is ringed, Thu/Fri are marked as weekend-rate nights, weeks start on Sunday, and a side list jumps to Today, Tomorrow, This weekend, In a week or Next month. Arrow titles say how far they move (e.g. "Back 7 days"). Files: `front-desk-calendar.tsx` (`DateNavigator`), `msym.tsx` (`ChevronLeft`, `Today`), `styles.css` (`.dn-*`, removed `.tc-nav`/`.tc-jump`/`.tc-range`), `docs/design-system.md`, `docs/sitemap.md`.
+- **Why:** Abdul: "حسن تجربة الـDate navigator و خليها تـFollow الـdesign system". The native date input looked and behaved differently per browser and broke the Marsa Dhahab look.
+- **Decisions:** A picked day becomes the second column, so the night before stays visible for departures (same rule as Today). Presentation only; no protected decision affected.
+- **PR:** #29
+
 ## 2026-11-30 · Front Desk calendar: easier to read and to learn · @abdulsalahuddin94-dev
 - **What:** On top of the Lovable visual refresh: the calendar shows as many nights as fit the screen (7 to 14), so it never scrolls sideways on a laptop; the arrows move a week. **Hover card** on every booking (status, guest, dates, nights, guests, room, total, the room's live status for today's arrivals, notes). Today's arrivals show whether their room is **ready** (green check) or **being prepared** (amber clock) on the bar itself. An empty night under the pointer shows **+ Book**, which teaches drag-to-book. Short bars show the guest's initials instead of a cut-off name. **Day headers are clickable**: they open Check availability from that date. **Keyboard:** N new booking, A check availability, T today, ← → earlier/later. Files: `front-desk-calendar.tsx`, `booking-dialogs.tsx` (availability can start from a date), `styles.css`, `docs/design-system.md`.
 - **Why:** Abdul: "لو فيه اي تحسين ممكن يتعمل في الـUi/ux للصفحة دي نفذه".
