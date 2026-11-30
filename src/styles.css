@@ -1719,3 +1719,22 @@ img.staff-avatar-photo{display:block;border-radius:50%;object-fit:cover;backgrou
 .booking-history time{grid-row:span 2;color:var(--muted-foreground);font-variant-numeric:tabular-nums}
 .booking-history small{color:var(--muted-foreground)}
 @media (max-width:760px){.tc-nav{flex-wrap:wrap}.tc-range{flex-basis:100%;margin:4px 0 0}.fd-kpis{grid-template-columns:1fr 1fr}.fd-occ{grid-column:1/-1}.tc-search{width:100%}.avail-list li{grid-template-columns:1fr 1fr}.type-cards,.avail-form,.booking-dates{grid-template-columns:1fr!important}}
+
+/* Front Desk calendar polish (2026-11-30): clickable day headers, book hint, hover card, room-ready marker */
+button.tc-day{border:0;border-inline-end:1px solid var(--neutral-100);background-color:transparent;font:inherit;cursor:pointer;transition:background-color .12s var(--ease)}
+button.tc-day:not(:disabled):hover{background-color:var(--info-50)}
+button.tc-day:disabled{cursor:default}
+button.tc-day:focus-visible{outline:2px solid var(--md-sky);outline-offset:-2px}
+.tc-hint{position:absolute;top:8px;bottom:8px;z-index:2;display:flex;align-items:center;justify-content:center;gap:4px;border:1.5px dashed color-mix(in srgb,var(--md-sky) 55%,transparent);border-radius:5px;color:var(--md-sky);font-size:11px;font-weight:600;pointer-events:none;background:color-mix(in srgb,var(--md-sky) 6%,transparent)}
+.tc-hint svg{width:13px;height:13px}
+.tc-bar .tc-ready,.tc-bar .tc-wait{flex:none;width:14px;height:14px;margin-inline-start:auto;padding:1px;border-radius:50%;background:#fff}
+.tc-bar .tc-ready{color:var(--success-600)}.tc-bar .tc-wait{color:var(--warning-700)}
+.tc-card{position:fixed;z-index:60;display:grid;gap:4px;width:288px;padding:12px 14px;border-radius:10px;background:var(--card);box-shadow:0 12px 32px oklch(0.2 0.03 250 / .18),var(--hairline);font-size:12.5px;color:var(--foreground);pointer-events:none;transform:translateY(-100%)}
+.tc-card-below{transform:none}
+.tc-card strong{display:flex;align-items:center;gap:6px;font-size:14px;color:var(--md-navy)}
+.tc-card .bar-state{justify-self:start;font-size:11px;padding:3px 8px}
+.tc-card small{color:var(--muted-foreground);font-size:11.5px}
+.tc-card-room{display:flex;align-items:center;gap:6px}
+.tc-card-tip{padding-top:4px;border-top:1px solid var(--neutral-100)}
+.tc-card-tip:empty{display:none}
+.tc-bar-narrow{gap:3px;padding:0 5px}.tc-bar-narrow .tc-handle:after{display:none}.tc-bar-narrow>span{overflow:visible;font-weight:700}

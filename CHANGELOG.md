@@ -16,6 +16,12 @@ Use `@<login>` of the person who asked for the change, even when Claude wrote th
 
 ---
 
+## 2026-11-30 · Front Desk calendar: easier to read and to learn · @abdulsalahuddin94-dev
+- **What:** On top of the Lovable visual refresh: the calendar shows as many nights as fit the screen (7 to 14), so it never scrolls sideways on a laptop; the arrows move a week. **Hover card** on every booking (status, guest, dates, nights, guests, room, total, the room's live status for today's arrivals, notes). Today's arrivals show whether their room is **ready** (green check) or **being prepared** (amber clock) on the bar itself. An empty night under the pointer shows **+ Book**, which teaches drag-to-book. Short bars show the guest's initials instead of a cut-off name. **Day headers are clickable**: they open Check availability from that date. **Keyboard:** N new booking, A check availability, T today, ← → earlier/later. Files: `front-desk-calendar.tsx`, `booking-dialogs.tsx` (availability can start from a date), `styles.css`, `docs/design-system.md`.
+- **Why:** Abdul: "لو فيه اي تحسين ممكن يتعمل في الـUi/ux للصفحة دي نفذه".
+- **Decisions:** Presentation only. The ready marker pairs icon + colour with words in the hover card and the bar's label (never colour alone). No protected decision affected.
+- **PR:** #28
+
 ## 2026-11-30 · Refined Front Desk calendar visuals · @abdulsalahuddin94-dev
 - **What:** Replaced floating summary cards with a divided metrics band; separated date/actions from filters; softened the legend; enlarged room rows and booking text; confirmed stays now use cool blue with a status rail and today has a navy date badge. Preserved sticky headers, room details and all booking interactions.
 - **Why:** Abdul requested improved visuals for the dense Front Desk calendar.

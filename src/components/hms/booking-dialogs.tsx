@@ -77,7 +77,7 @@ export type NewBookingPrefill = {
 export type ChangeProposal = { arrivalDate?: string; nights?: number; roomId?: string | null; focus?: "dates" | "room" };
 type DialogState =
   | { kind: "new"; prefill: NewBookingPrefill }
-  | { kind: "availability" }
+  | { kind: "availability"; from?: string }
   | { kind: "change"; id: string; proposal: ChangeProposal }
   | { kind: "checkin"; id: string }
   | { kind: "checkout"; id: string }
@@ -220,7 +220,7 @@ export function BookingLayer() {
     <>
       <BookingSheet id={u.sheet} onClose={() => bookingUi.openSheet(null)} />
       {d?.kind === "new" ? <NewBookingDialog prefill={d.prefill} onClose={close} /> : null}
-      {d?.kind === "availability" ? <AvailabilityDialog onClose={close} /> : null}
+      {d?.kind === "availability" ? <AvailabilityDialog from={d.from} onClose={close} /> : null}
       {d?.kind === "change" ? <ChangeBookingDialog id={d.id} proposal={d.proposal} onClose={close} /> : null}
       {d?.kind === "checkin" ? <CheckInDialog id={d.id} onClose={close} /> : null}
       {d?.kind === "checkout" ? <CheckOutDialog id={d.id} onClose={close} /> : null}
@@ -231,9 +231,9 @@ export function BookingLayer() {
 
 /* ───────────────────────── Availability (phone caller) ───────────────────────── */
 
-function AvailabilityDialog({ onClose }: { onClose: () => void }) {
+function AvailabilityDialog({ from, onClose }: { from?: string | undefined; onClose: () => void }) {
   const s = useHms();
-  const [arrival, setArrival] = useState(DEMO_DATE);
+  const [arrival, setArrival] = useState(from && from >= DEMO_DATE ? from : DEMO_DATE);
   const [nights, setNights] = useState(2);
   const [guests, setGuests] = useState(2);
   const rows = ROOM_TYPES.map((type) => {
