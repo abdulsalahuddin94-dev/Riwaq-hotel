@@ -54,8 +54,8 @@ export function FrontDeskPage() {
 }
 
 const DAYS = 14;
-const ROOM_COL = 196;
-const ROW_H = 38;
+const ROOM_COL = 220;
+const ROW_H = 48;
 type Focus = "all" | "arrivals" | "departures" | "inhouse" | "free";
 
 /* ───────────────────────── Page ───────────────────────── */
@@ -96,7 +96,8 @@ function FrontDeskContent() {
         {tiles.map((t) => {
           const I = t.icon;
           return (
-            <button
+            <Button
+              variant="hmsGhost"
               key={t.key}
               type="button"
               role="radio"
@@ -110,7 +111,7 @@ function FrontDeskContent() {
                 <span>{t.label}</span>
                 <small>{t.hint}</small>
               </span>
-            </button>
+            </Button>
           );
         })}
         <div className="fd-occ" aria-label={`Occupancy tonight ${occupancy}%`}>
@@ -167,7 +168,7 @@ function Calendar({
   useLayoutEffect(() => {
     const el = wrapRef.current;
     if (!el) return;
-    const fit = () => setDw(Math.max(54, Math.floor((el.clientWidth - ROOM_COL - 2) / DAYS)));
+    const fit = () => setDw(Math.max(76, Math.floor((el.clientWidth - ROOM_COL - 2) / DAYS)));
     fit();
     const ro = new ResizeObserver(fit);
     ro.observe(el);
@@ -421,6 +422,17 @@ function Calendar({
           <strong className="tc-range">{fmtDay(start)} – {fmtDay(addDays(start, DAYS - 1))}</strong>
         </div>
         <div className="toolbar-actions tc-actions">
+          <Button variant="hmsGhost" size="hmsMd" onClick={onQueue}><Zap aria-hidden="true" /> Guest waiting</Button>
+          <Button variant="hmsSecondary" size="hmsMd" onClick={() => bookingUi.open({ kind: "availability" })}>
+            <CalendarDays aria-hidden="true" /> Check availability
+          </Button>
+          <Button variant="hmsPrimary" size="hmsMd" onClick={() => bookingUi.open({ kind: "new", prefill: {} })}>
+            <Plus aria-hidden="true" /> New booking
+          </Button>
+        </div>
+      </div>
+
+        <div className="tc-filters">
           <label className="room-search tc-search">
             <Search aria-hidden="true" />
             <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Guest, code or room" aria-label="Find a guest or room" />
@@ -437,15 +449,8 @@ function Calendar({
               <option key={t}>{t}</option>
             ))}
           </select>
-          <Button variant="hmsGhost" size="hmsMd" onClick={onQueue}><Zap aria-hidden="true" /> Guest waiting</Button>
-          <Button variant="hmsSecondary" size="hmsMd" onClick={() => bookingUi.open({ kind: "availability" })}>
-            <CalendarDays aria-hidden="true" /> Check availability
-          </Button>
-          <Button variant="hmsPrimary" size="hmsMd" onClick={() => bookingUi.open({ kind: "new", prefill: {} })}>
-            <Plus aria-hidden="true" /> New booking
-          </Button>
+          <span className="tc-room-count">{shownRooms} rooms · 14 nights</span>
         </div>
-      </div>
 
       <div className="tc-legend" aria-label="Key">
         {(["arriving", "inhouse", "departing", "booked", "late", "out"] as const).map((k) => {
@@ -458,7 +463,6 @@ function Calendar({
         })}
         <span className="tc-key bar-blocked"><Wrench aria-hidden="true" /> Out of order</span>
         <span className="tc-key tc-key-vip"><Crown aria-hidden="true" /> VIP</span>
-        <span className="tc-tip">Drag across empty days to book · drag a booking to move it · drag its end to extend or shorten</span>
         {hl ? (
           <button type="button" className="filter-chip filter-chip-on" onClick={() => bookingUi.highlight(null)}>
             {fmtDay(hl.from)} → {fmtDay(addDays(hl.from, hl.nights))} <X aria-hidden="true" className="inline-icon" />
@@ -534,7 +538,7 @@ function Calendar({
                           <div className="tc-row" key={room.number}>
                             <button type="button" className="tc-room" onClick={() => onOpenRoom(room.number)} aria-label={`Room ${room.number}, ${room.type}, open room details`}>
                               <strong><bdi>{room.number}</bdi>{room.queue ? <Zap aria-label="Guest waiting" className="fd-tile-queue" /> : null}</strong>
-                              <span className="tc-room-type">{room.type === "Standard" ? "Std" : room.type === "Deluxe" ? "Dlx" : "Suite"}</span>
+                              <span className="tc-room-type">{room.type}</span>
                               <StatusChip status={st} compact />
                             </button>
                             <div className="tc-cells" data-room={room.number} onPointerDown={(e) => onRowDown(e, room)}>

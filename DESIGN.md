@@ -87,3 +87,6 @@ Rounded but not bubbly: 10–24px radii by size. Tiles 12px, panels 24px, pills 
 - Don't add eyebrow/kicker labels above headings, hero-metric card rows, progress rings, gradient text or emoji icons.
 - Don't add "Demo" labels, or claim a PMS or server is connected.
 - Don't use real hotel logos or photos.
+
+## Front Desk visual refinement
+The calendar uses an unframed workspace, a single divided metrics band, separated date/action and search/filter rows, 48px room rows and 32px reservation bars. Confirmed stays use cool sky-blue surfaces with an inset rail; orange is reserved for today’s arrivals. Room/date headers stay sticky; narrow widths scroll the calendar without compressing names.

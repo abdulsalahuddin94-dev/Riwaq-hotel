@@ -169,3 +169,10 @@ No eyebrow/kicker labels above headings, no hero metric-card rows, no progress r
 
 ## 10. Before merging UI changes
 Run `/impeccable critique` (or `polish`) on the changed screen and an Intent accessibility pass (see `AGENTS.md`). Check desktop at 1440px and mobile at 390px.
+
+### Front Desk calendar visual refinement (2026-11-30)
+- Full-width divided metrics band instead of separate floating summary cards.
+- Date navigation and primary actions on one row; search and filters below; quiet icon/text legend.
+- Room column 220px, rows 48px, booking bars 32px, minimum day column 76px. Sticky date and room headers retain context when scrolling.
+- Confirmed bookings: semantic info surface and blue inset rail; in-house navy, departing sky, today’s arrivals orange, late arrivals red with icon/text. Today has a navy date badge and faint blue column.
+- All changes are presentation-only: booking operations, counts, availability, and status dimensions are unchanged.

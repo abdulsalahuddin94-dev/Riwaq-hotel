@@ -1,5 +1,7 @@
 # Roadmap — Riwaq demo
 
+- [x] Refine Front Desk calendar visuals and verify navigation, filters and booking details
+
 - [x] Add a low-opacity oriental rosette turning slowly behind the desktop sidebar nav
 - [x] Verify coastal navy/sky-blue overlays on desktop sign-in and Live Board without changing photographs or mobile styling
 - [x] Remove desktop header, move user switching to the sidebar bottom, and move date/Live time below the banner name
