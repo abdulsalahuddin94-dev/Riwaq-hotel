@@ -14,7 +14,6 @@ import {
   Map3D,
   Moon,
   Plus,
-  Search,
   ShieldCheck,
   Sparkles,
   Users,
@@ -24,7 +23,7 @@ import {
 } from "./msym";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { AI_INSPECTOR_ID, AI_INSPECTOR_NAME, inspectionPoints, wingLabel, wingShort, fmtDuration, fmtTime, type GuestRequest, guestRequestLabel, personaStaff, property, type Room, type RoomStatus, statusMeta } from "@/lib/demo-data";
+import { AI_INSPECTOR_ID, AI_INSPECTOR_NAME, inspectionPoints, wingLabel, fmtDuration, fmtTime, type GuestRequest, guestRequestLabel, personaStaff, property, type Room, type RoomStatus, statusMeta } from "@/lib/demo-data";
 import {
   activeMinutes,
   actorFor,
@@ -44,7 +43,6 @@ import { cn } from "@/lib/utils";
 import { EmptyState } from "./demo-states";
 import {
   EventLogDialog,
-  QueueGuestDialog,
   SendRequestDialog,
   StaffDayDialog,
 } from "./desktop-dialogs";
@@ -55,7 +53,7 @@ import { ReportsContent } from "./reports-page";
 import { NotificationBell } from "./notifications";
 import { StatusChip } from "./status";
 import { photos } from "./illustrations";
-import { ArrivalsPanel, AssistantButton, AutopilotPanel, MinibarChargesPanel, MorningBriefing, PredictionChip, QrSourceTag } from "./smart-panels";
+import { ArrivalsPanel, AssistantButton, AutopilotPanel, MinibarChargesPanel, MorningBriefing, QrSourceTag } from "./smart-panels";
 import { liveLine } from "@/lib/smart-engine";
 
 const KPI_STATUSES: { status: RoomStatus; label: string; helper: (n: number, s: ReturnType<typeof useHms>) => string; group?: RoomStatus[] }[] = [
@@ -497,15 +495,7 @@ export function ReportsPage() {
   );
 }
 
-/* ───────────────────────── Front Desk ───────────────────────── */
-
-export function FrontDeskPage() {
-  return (
-    <DesktopShell title="Front Desk" eyebrow="Room status verified by AI photo inspection · send requests to housekeeping">
-      <FrontDeskContent />
-    </DesktopShell>
-  );
-}
+/* ───────────────────────── Front Desk panels (under the calendar) ───────────────────────── */
 
 const REQUEST_STATE: Record<GuestRequest["status"], { label: string; icon: typeof Clock; className: string }> = {
   pending: { label: "Sent", icon: Clock, className: "req-pending" },
@@ -514,72 +504,18 @@ const REQUEST_STATE: Record<GuestRequest["status"], { label: string; icon: typeo
   cancelled: { label: "Cancelled", icon: X, className: "req-cancelled" },
 };
 
-/** Reception needs one answer per room: can I give it to a guest? Details (checklist, timings, signals) stay with the manager. */
-function FrontDeskContent() {
+/** Today's reception work under the booking calendar: guests waiting, requests to housekeeping, arrivals and minibar. */
+export function ReceptionPanels() {
   const s = useHms();
   const { openRoom } = useDesktop();
   const actor = actorFor(s, "desktop");
-  const [filter, setFilter] = useState<"ready" | "notready" | "arrivals" | "occupied" | "all">("ready");
-  const [query, setQuery] = useState("");
-  const [queueOpen, setQueueOpen] = useState(false);
   const [requestOpen, setRequestOpen] = useState(false);
   const now = demoNow(s);
   const queued = s.rooms.filter((r) => r.queue);
-  const list = s.rooms.filter((r) => {
-    if (query && !r.number.includes(query.trim())) return false;
-    if (filter === "ready") return isReady(s, r);
-    if (filter === "notready") return !isReady(s, r) && r.occupancy === "VACANT";
-    if (filter === "arrivals") return !!r.arrival;
-    if (filter === "occupied") return r.occupancy === "OCCUPIED";
-    return true;
-  });
-  const counts = {
-    ready: s.rooms.filter((r) => isReady(s, r)).length,
-    notready: s.rooms.filter((r) => !isReady(s, r) && r.occupancy === "VACANT").length,
-    arrivals: s.rooms.filter((r) => r.arrival).length,
-    occupied: s.rooms.filter((r) => r.occupancy === "OCCUPIED").length,
-    all: s.rooms.length,
-  };
   const requests = s.requests.filter((q) => q.status !== "cancelled" && (q.status !== "completed" || (q.completedAt ?? 0) >= now - 120));
   return (
     <>
-      <div className="fd-layout">
-        <section className="content-panel">
-          <div className="section-heading">
-            <div><h2>Rooms</h2><p><strong>{counts.ready}</strong> ready for check-in · {counts.notready} vacant, not ready yet · {counts.occupied} occupied</p></div>
-            <div className="toolbar-actions">
-              <label className="room-search fd-search"><Search aria-hidden="true" /><input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Room #" inputMode="numeric" aria-label="Find a room" /></label>
-              <Button variant="hmsSecondary" size="hmsMd" onClick={() => setQueueOpen(true)}><Zap aria-hidden="true" /> Guest waiting</Button>
-            </div>
-          </div>
-          <div className="segmented segmented-inline fd-tabs" role="radiogroup" aria-label="Show rooms">
-            {(["ready", "notready", "arrivals", "occupied", "all"] as const).map((k) => (
-              <button type="button" role="radio" aria-checked={filter === k} key={k} className={cn(filter === k && "segmented-on")} onClick={() => setFilter(k)}>
-                {{ ready: "Ready", notready: "Not ready", arrivals: "Arrivals", occupied: "Occupied", all: "All" }[k]} <span className="fd-tab-count">{counts[k]}</span>
-              </button>
-            ))}
-          </div>
-          {list.length === 0 ? (
-            <EmptyState title="No rooms in this view" action="Show all rooms" onAction={() => { setFilter("all"); setQuery(""); }} />
-          ) : (
-            <div className="frontdesk-grid">
-              {list.map((room) => {
-                const st = displayStatus(room, s.settings);
-                return (
-                  <button type="button" key={room.number} className={cn("fd-tile", isReady(s, room) && "fd-tile-ready")} onClick={() => openRoom(room.number)}>
-                    <strong><bdi>{room.number}</bdi>{room.queue ? <Zap aria-label="Guest waiting" className="fd-tile-queue" /> : null}</strong>
-                    <span>{room.type} · {wingShort(room.floor)}</span>
-                    <StatusChip status={st} />
-                    {room.arrival ? <small className="fd-guest">{room.arrival.guest} · {room.arrival.eta}</small> : room.guest ? <small className="fd-guest">{room.guest}</small> : null}
-                    {room.arrival && !isReady(s, room) ? <PredictionChip s={s} room={room} /> : null}
-                  </button>
-                );
-              })}
-            </div>
-          )}
-        </section>
-
-        <aside className="fd-side">
+      <div className="fd-below">
           {queued.length ? (
             <section className="content-panel queue-panel">
               <div className="section-heading"><div><h2>Guests waiting</h2><p>Their room is cleaned first. The bell tells you when it's ready.</p></div></div>
@@ -625,9 +561,7 @@ function FrontDeskContent() {
           </section>
           <ArrivalsPanel onOpen={openRoom} />
           <MinibarChargesPanel onOpen={openRoom} />
-        </aside>
       </div>
-      <QueueGuestDialog open={queueOpen} onOpenChange={setQueueOpen} />
       <SendRequestDialog open={requestOpen} onOpenChange={setRequestOpen} />
     </>
   );
