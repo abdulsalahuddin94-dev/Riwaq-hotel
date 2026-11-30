@@ -18,6 +18,11 @@ import {
   type FollowUpOutcome,
   followUpLabel,
   type Reservation,
+  type RoomType,
+  type PaymentMethod,
+  addDays,
+  fmtDay,
+  stayNights,
   fmtDuration,
   inspectionPoints,
   type GuestRequest,
@@ -50,7 +55,7 @@ export type HmsState = SeedState & {
 };
 
 const STORAGE_KEY = "riwaq-demo-state-v1";
-const VERSION = 10;
+const VERSION = 11;
 
 function freshState(seededAt = 0): HmsState {
   const seed = buildSeed();
@@ -151,10 +156,94 @@ export function demoNow(s: HmsState = load()) {
 /** A booking whose guest is late past the grace period (or whose day has passed) and nobody closed it. */
 export function needsFollowUp(s: HmsState, res: Reservation) {
   if (res.status !== "expected") return false;
+  // The guest is already in the lobby waiting for the room.
+  if (res.roomId && s.rooms.find((r) => r.number === res.roomId)?.queue?.guest === res.guestName) return false;
   if (res.arrivalDate < DEMO_DATE) return true;
   if (res.arrivalDate > DEMO_DATE) return false;
   const [h, m] = res.expectedCheckIn.split(":").map(Number);
   return demoNow(s) >= (h ?? 0) * 60 + (m ?? 0) + FOLLOW_UP_GRACE_MIN;
+}
+
+
+/* ───────────────────────── Booking calendar ───────────────────────── */
+
+/** Departure day of a booking (the morning after its last night). */
+export function resEnd(res: Reservation) {
+  return addDays(res.arrivalDate, res.nights);
+}
+
+/** Bookings that hold a room or count against inventory. */
+export function holdsInventory(res: Reservation) {
+  return res.status === "expected" || res.status === "checked_in";
+}
+
+/** Out-of-order / out-of-service rooms are treated as closed tonight and tomorrow (engineering's estimate). */
+export function blockedOn(room: Room, iso: string) {
+  return !!room.block && iso >= DEMO_DATE && iso <= addDays(DEMO_DATE, 1);
+}
+
+/** What stops a room from taking a stay: other bookings overlapping it, or a block. Empty = free. */
+export function roomConflicts(s: HmsState, roomNo: string, arrival: string, nights: number, ignoreId?: string) {
+  const r = s.rooms.find((x) => x.number === roomNo);
+  const end = addDays(arrival, nights);
+  const clashes = s.reservations.filter(
+    (x) => x.id !== ignoreId && x.roomId === roomNo && holdsInventory(x) && x.arrivalDate < end && resEnd(x) > arrival,
+  );
+  const blocked = !!r && stayNights(arrival, nights).some((d) => blockedOn(r, d));
+  return { clashes, blocked, free: !clashes.length && !blocked };
+}
+
+/** Rooms of a type with nothing on them for the whole stay. */
+export function freeRooms(s: HmsState, type: RoomType | null, arrival: string, nights: number, ignoreId?: string) {
+  return s.rooms.filter((r) => (!type || r.type === type) && roomConflicts(s, r.number, arrival, nights, ignoreId).free);
+}
+
+/** Rooms of a type that can still be sold on one night: free rooms minus bookings of that type with no room yet. */
+export function sellableOn(s: HmsState, type: RoomType | null, iso: string) {
+  const busy = new Set<string>();
+  let unplaced = 0;
+  for (const x of s.reservations) {
+    if (!holdsInventory(x) || x.arrivalDate > iso || resEnd(x) <= iso) continue;
+    if (x.roomId) busy.add(x.roomId);
+    else if (!type || x.roomType === type) unplaced += 1;
+  }
+  const free = s.rooms.filter((r) => (!type || r.type === type) && !busy.has(r.number) && !blockedOn(r, iso)).length;
+  return Math.max(0, free - unplaced);
+}
+
+/** How many rooms of a type can be sold for every night of a stay. */
+export function sellableFor(s: HmsState, type: RoomType, arrival: string, nights: number) {
+  // A guest needs one room for the whole stay, so count rooms free every night, minus bookings still waiting for a room.
+  const nightly = Math.min(...stayNights(arrival, Math.max(1, nights)).map((d) => sellableOn(s, type, d)));
+  const end = addDays(arrival, nights);
+  const unplaced = s.reservations.filter((x) => holdsInventory(x) && !x.roomId && x.roomType === type && x.arrivalDate < end && resEnd(x) > arrival).length;
+  return Math.max(0, Math.min(nightly, freeRooms(s, type, arrival, nights).length - unplaced));
+}
+
+/** Prefer a ready room today (the guest can go up now), then the quietest wing order. */
+export function suggestRoom(s: HmsState, type: RoomType, arrival: string, nights: number, ignoreId?: string) {
+  const list = freeRooms(s, type, arrival, nights, ignoreId).filter((r) => !(arrival === DEMO_DATE && r.occupancy === "OCCUPIED"));
+  if (arrival === DEMO_DATE) return list.find((r) => isReady(s, r) && !r.arrival) ?? list.find((r) => !r.arrival) ?? list[0];
+  return list[0];
+}
+
+function pushHistory(d: HmsState, res: Reservation, by: string, text: string) {
+  res.history = [...(res.history ?? []), { at: demoNow(d), by, text }];
+}
+
+/** Keeps the board's arrival marker on the right room after a booking changes. */
+function syncArrival(d: HmsState, res: Reservation, before?: { roomId: string | null; arrivalDate: string }) {
+  if (before?.roomId) {
+    const old = d.rooms.find((r) => r.number === before.roomId);
+    if (old?.arrival?.guest === res.guestName && !old.queue) old.arrival = undefined;
+  }
+  if (res.status === "expected" && res.roomId && res.arrivalDate <= DEMO_DATE) {
+    const r = d.rooms.find((x) => x.number === res.roomId);
+    if (r && !r.queue) {
+      r.arrival = { guest: res.guestName, eta: res.expectedCheckIn };
+      if (res.vip) r.vip = true;
+    }
+  }
 }
 
 /** Deterministic AI score per room (95–99): the happy path always passes confidently. */
@@ -657,7 +746,10 @@ export const hms = {
       r.minibar = undefined;
       r.minibarPosted = undefined;
       const res = d.reservations.find((x) => x.roomId === number && x.status === "expected" && x.arrivalDate <= DEMO_DATE);
-      if (res) res.status = "checked_in";
+      if (res) {
+        res.status = "checked_in";
+        res.checkedInAt = res.checkedInAt ?? demoNow(d);
+      }
       log(d, actor, number, "CHECKED_IN", `Checked in · ${r.guest}${res ? ` · ${res.code}` : ""}`);
     });
   },
@@ -685,6 +777,15 @@ export const hms = {
       r.dnd = undefined;
       r.refused = undefined;
       r.guest = undefined;
+      const res = d.reservations.find((x) => x.roomId === number && x.status === "checked_in");
+      if (res) {
+        res.status = "checked_out";
+        res.checkedOutAt = demoNow(d);
+        const stayed = Math.max(1, Math.round((Date.parse(`${DEMO_DATE}T12:00:00Z`) - Date.parse(`${res.arrivalDate}T12:00:00Z`)) / 86400000));
+        const early = stayed < res.nights;
+        if (early) res.nights = stayed;
+        pushHistory(d, res, actor, early ? `Checked out early · ${stayed} night${stayed > 1 ? "s" : ""} stayed` : "Checked out");
+      }
       log(d, actor, number, "CHECKED_OUT", `Checked out${guest ? ` · ${guest}` : ""} → Dirty, departure clean needed`);
     });
   },
@@ -795,15 +896,112 @@ export const hms = {
 
   /* ── Reservations ── */
 
-  createReservation(input: Omit<Reservation, "id" | "code" | "followUps" | "createdBy" | "status" | "roomId">, actor: string) {
+  createReservation(input: Omit<Reservation, "id" | "code" | "followUps" | "createdBy" | "status" | "roomId"> & { roomId?: string | null }, actor: string) {
     let code = "";
+    let id = "";
     set((d) => {
-      const n = 48300 + d.reservations.length;
+      const n = 49000 + d.reservations.length;
       code = `MD-${n}`;
-      d.reservations.unshift({ ...input, id: `res-${n}`, code, status: "expected", roomId: null, createdBy: actor, followUps: [] });
-      log(d, actor, undefined, "RESERVATION_CREATED", `Reservation ${code} · ${input.guestName} · ${input.roomType} · ${input.arrivalDate}`);
+      id = `res-${n}`;
+      const res: Reservation = { ...input, roomId: input.roomId ?? null, id, code, status: "expected", createdBy: actor, followUps: [] };
+      pushHistory(d, res, actor, `Booked by ${input.source.toLowerCase()} · ${input.roomType}${res.roomId ? ` · room ${res.roomId}` : ""} · ${fmtDay(input.arrivalDate)} → ${fmtDay(addDays(input.arrivalDate, input.nights))}`);
+      d.reservations.unshift(res);
+      syncArrival(d, res);
+      log(d, actor, res.roomId ?? undefined, "RESERVATION_CREATED", `Reservation ${code} · ${input.guestName} · ${input.roomType}${res.roomId ? ` · room ${res.roomId}` : ""} · ${input.arrivalDate} · ${input.nights} night${input.nights > 1 ? "s" : ""}`);
     });
-    return code;
+    return { code, id };
+  },
+
+  /** Change dates, length of stay, room or the rate type of a booking. Moving an in-house guest moves them to the new room now. */
+  updateReservation(
+    id: string,
+    patch: { arrivalDate?: string; nights?: number; roomId?: string | null; priceType?: RoomType; expectedCheckIn?: string; guests?: number },
+    actor: string,
+    summary: string,
+  ) {
+    set((d) => {
+      const res = d.reservations.find((x) => x.id === id);
+      if (!res) return;
+      const before = { roomId: res.roomId, arrivalDate: res.arrivalDate };
+      if (patch.arrivalDate !== undefined && res.status === "expected") res.arrivalDate = patch.arrivalDate;
+      if (patch.nights !== undefined) res.nights = Math.max(1, patch.nights);
+      if (patch.expectedCheckIn !== undefined) res.expectedCheckIn = patch.expectedCheckIn;
+      if (patch.guests !== undefined) res.guests = patch.guests;
+      if (patch.priceType !== undefined) res.priceType = patch.priceType;
+      if (patch.roomId !== undefined && patch.roomId !== res.roomId) {
+        const target = patch.roomId ? d.rooms.find((r) => r.number === patch.roomId) : undefined;
+        if (target) {
+          res.priceType = res.priceType ?? res.roomType;
+          if (patch.priceType !== undefined) res.priceType = patch.priceType;
+          res.roomType = target.type;
+        }
+        if (res.status === "checked_in" && before.roomId && target) {
+          // Room move for a guest in house: the old room needs a departure clean, the new one becomes theirs.
+          const old = room(d, before.roomId);
+          target.occupancy = "OCCUPIED";
+          target.guest = res.guestName;
+          target.taskType = "STAYOVER";
+          target.presence = { inside: false, since: demoNow(d) };
+          target.minibar = old.minibar;
+          target.minibarPosted = old.minibarPosted;
+          target.arrival = undefined;
+          if (res.vip) target.vip = true;
+          old.occupancy = "VACANT";
+          old.hk = "DIRTY";
+          old.taskType = "DEPARTURE";
+          old.items = {};
+          old.startedAt = undefined;
+          old.completedAt = undefined;
+          old.pausedMinutes = 0;
+          old.dnd = undefined;
+          old.guest = undefined;
+          old.presence = undefined;
+          old.minibar = undefined;
+          old.minibarPosted = undefined;
+          log(d, actor, before.roomId, "ROOM_MOVE", `${res.guestName} moved to room ${target.number} → departure clean needed`);
+        }
+        res.roomId = patch.roomId;
+      }
+      syncArrival(d, res, before);
+      pushHistory(d, res, actor, summary);
+      log(d, actor, res.roomId ?? undefined, "RESERVATION_CHANGED", `${res.code} · ${res.guestName} · ${summary}`);
+    });
+  },
+
+  cancelReservation(id: string, reason: string, actor: string) {
+    set((d) => {
+      const res = d.reservations.find((x) => x.id === id);
+      if (!res || res.status !== "expected") return;
+      const before = { roomId: res.roomId, arrivalDate: res.arrivalDate };
+      res.status = "cancelled";
+      res.roomId = null;
+      syncArrival(d, res, before);
+      pushHistory(d, res, actor, `Cancelled · ${reason}`);
+      log(d, actor, before.roomId ?? undefined, "RESERVATION_CANCELLED", `${res.code} · ${res.guestName} · cancelled · ${reason}`);
+    });
+  },
+
+  /** Check-in from a booking: records ID, payment and keys, then the room turns occupied (PD-09: only a Ready room). */
+  checkInReservation(id: string, input: { idNumber: string; payment: PaymentMethod; keys: number }, actor: string) {
+    const res = load().reservations.find((x) => x.id === id);
+    if (!res?.roomId) return;
+    const roomNo = res.roomId;
+    set((d) => {
+      const r = d.reservations.find((x) => x.id === id);
+      if (!r) return;
+      r.idNumber = input.idNumber;
+      r.payment = input.payment;
+      r.keys = input.keys;
+      r.checkedInAt = demoNow(d);
+      if (r.arrivalDate < DEMO_DATE) {
+        // Arrived a day late: the first night is gone, the departure day stays.
+        const lost = Math.round((Date.parse(`${DEMO_DATE}T12:00:00Z`) - Date.parse(`${r.arrivalDate}T12:00:00Z`)) / 86400000);
+        r.nights = Math.max(1, r.nights - lost);
+        r.arrivalDate = DEMO_DATE;
+      }
+      pushHistory(d, r, actor, `Checked in · room ${roomNo} · ${input.keys} key card${input.keys > 1 ? "s" : ""} · ${input.payment.toLowerCase()}`);
+    });
+    hms.checkIn(roomNo, actor, res.guestName);
   },
 
   /** Puts a today's booking on a room, so housekeeping and the board see the arrival. */

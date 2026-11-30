@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useNavigate } from "@tanstack/react-router";
 import { CalendarDays, CheckCircle2, Clock, Crown, LogIn, Phone, Plus, Search, X } from "./msym";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -10,7 +11,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Switch } from "@/components/ui/switch";
 import {
   addDays,
   DEMO_DATE,
@@ -20,7 +20,6 @@ import {
   followUpLabel,
   type FollowUpOutcome,
   type Reservation,
-  type RoomType,
   wingShort,
 } from "@/lib/demo-data";
 import {
@@ -36,9 +35,11 @@ import { cn } from "@/lib/utils";
 import { EmptyState } from "./demo-states";
 import { DesktopShell, useDesktop } from "./desktop-shell";
 import { StatusChip } from "./status";
+import { BookingLayer, bookingUi } from "./booking-dialogs";
 
-const ROOM_TYPES: RoomType[] = ["Standard", "Deluxe", "Suite"];
 type Tab = "today" | "followup" | "upcoming" | "closed";
+/** The list shows the coming week; the Front Desk calendar shows everything after. */
+const UPCOMING_END = addDays(DEMO_DATE, 7);
 
 export function ReservationsPage() {
   return (
@@ -54,6 +55,7 @@ const STATE: Record<
 > = {
   expected: { label: "Expected", icon: Clock, className: "req-ack" },
   checked_in: { label: "Checked in", icon: CheckCircle2, className: "req-done" },
+  checked_out: { label: "Checked out", icon: CheckCircle2, className: "req-done" },
   no_show: { label: "No-show", icon: X, className: "req-cancelled" },
   cancelled: { label: "Cancelled", icon: X, className: "req-cancelled" },
 };
@@ -65,15 +67,15 @@ function ReservationsContent() {
   const followUps = s.reservations.filter((r) => needsFollowUp(s, r));
   const [tab, setTab] = useState<Tab>(followUps.length ? "followup" : "today");
   const [query, setQuery] = useState("");
-  const [newOpen, setNewOpen] = useState(false);
+  const navigate = useNavigate();
   const [followId, setFollowId] = useState<string | null>(null);
 
   const q = query.trim().toLowerCase();
   const byTab = (r: Reservation) => {
     if (tab === "followup") return needsFollowUp(s, r);
     if (tab === "today") return r.arrivalDate === DEMO_DATE && r.status !== "cancelled";
-    if (tab === "upcoming") return r.arrivalDate > DEMO_DATE && r.status === "expected";
-    return r.status !== "expected";
+    if (tab === "upcoming") return r.arrivalDate > DEMO_DATE && r.arrivalDate <= UPCOMING_END && r.status === "expected";
+    return r.status !== "expected" && r.status !== "checked_out" && !(r.status === "checked_in" && r.arrivalDate < DEMO_DATE);
   };
   const list = s.reservations
     .filter(byTab)
@@ -93,9 +95,9 @@ function ReservationsContent() {
     followup: followUps.length,
     today: s.reservations.filter((r) => r.arrivalDate === DEMO_DATE && r.status !== "cancelled")
       .length,
-    upcoming: s.reservations.filter((r) => r.arrivalDate > DEMO_DATE && r.status === "expected")
+    upcoming: s.reservations.filter((r) => r.arrivalDate > DEMO_DATE && r.arrivalDate <= UPCOMING_END && r.status === "expected")
       .length,
-    closed: s.reservations.filter((r) => r.status !== "expected").length,
+    closed: s.reservations.filter((r) => r.status !== "expected" && r.status !== "checked_out" && !(r.status === "checked_in" && r.arrivalDate < DEMO_DATE)).length,
   };
 
   /** Vacant, sellable rooms of the booked type that aren't already promised to another arrival. */
@@ -130,8 +132,11 @@ function ReservationsContent() {
                 aria-label="Search bookings"
               />
             </label>
-            <Button variant="hmsPrimary" size="hmsMd" onClick={() => setNewOpen(true)}>
-              <Plus aria-hidden="true" /> New reservation
+            <Button variant="hmsSecondary" size="hmsMd" onClick={() => bookingUi.open({ kind: "availability" })}>
+              <CalendarDays aria-hidden="true" /> Check availability
+            </Button>
+            <Button variant="hmsPrimary" size="hmsMd" onClick={() => bookingUi.open({ kind: "new", prefill: { source: "Phone" } })}>
+              <Plus aria-hidden="true" /> New booking
             </Button>
           </div>
         </div>
@@ -140,8 +145,8 @@ function ReservationsContent() {
             const meta = {
               followup: { label: "Follow up", hint: "Not arrived, call them", icon: Phone },
               today: { label: "Arriving today", hint: "Expected at the desk", icon: CalendarDays },
-              upcoming: { label: "Upcoming", hint: "Future dates", icon: Clock },
-              closed: { label: "Checked in & closed", hint: "Done or cancelled", icon: CheckCircle2 },
+              upcoming: { label: "Next 7 days", hint: "Later dates on the calendar", icon: Clock },
+              closed: { label: "Checked in & closed", hint: "Today, or cancelled", icon: CheckCircle2 },
             }[k];
             const I = meta.icon;
             return (
@@ -176,8 +181,8 @@ function ReservationsContent() {
                 ? "Every guest due so far has arrived or been called"
                 : "No bookings here"
             }
-            action="New reservation"
-            onAction={() => setNewOpen(true)}
+            action="New booking"
+            onAction={() => bookingUi.open({ kind: "new", prefill: { source: "Phone" } })}
           />
         ) : (
           <div className="res-timeline">
@@ -283,12 +288,7 @@ function ReservationsContent() {
                       <Button
                         variant="hmsPrimary"
                         size="hmsSm"
-                        onClick={() => {
-                          hms.checkIn(room.number, actor, res.guestName);
-                          toast.success(`${res.guestName} checked in · Room ${room.number}`, {
-                            duration: 3000,
-                          });
-                        }}
+                        onClick={() => bookingUi.open({ kind: "checkin", id: res.id })}
                       >
                         <LogIn aria-hidden="true" /> Check in
                       </Button>
@@ -302,6 +302,16 @@ function ReservationsContent() {
                         <Phone aria-hidden="true" /> {late ? "Follow up" : "Log call"}
                       </Button>
                     ) : null}
+                    <Button
+                      variant="hmsGhost"
+                      size="hmsSm"
+                      onClick={() => {
+                        bookingUi.focus(res.id);
+                        void navigate({ to: "/app/front-desk" });
+                      }}
+                    >
+                      <CalendarDays aria-hidden="true" /> Calendar
+                    </Button>
                   </div>
                 </li>
               );
@@ -312,7 +322,7 @@ function ReservationsContent() {
           </div>
         )}
       </section>
-      <NewReservationDialog open={newOpen} onOpenChange={setNewOpen} />
+      <BookingLayer />
       <FollowUpDialog id={followId} onClose={() => setFollowId(null)} />
     </>
   );
@@ -336,199 +346,6 @@ function groupByHour(list: Reservation[]) {
 }
 
 /* ───────────── New reservation ───────────── */
-
-function NewReservationDialog({
-  open,
-  onOpenChange,
-}: {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-}) {
-  const s = useHms();
-  const blank = {
-    guestName: "",
-    phone: "",
-    email: "",
-    arrivalDate: DEMO_DATE,
-    nights: 1,
-    guests: 1,
-    roomType: "Standard" as RoomType,
-    expectedCheckIn: "14:00",
-    vip: false,
-    source: "Phone" as Reservation["source"],
-    notes: "",
-  };
-  const [f, setF] = useState(blank);
-  const [error, setError] = useState<string | null>(null);
-  const upd = <K extends keyof typeof blank>(k: K, v: (typeof blank)[K]) => {
-    setF((cur) => ({ ...cur, [k]: v }));
-    setError(null);
-  };
-  const close = () => {
-    setF(blank);
-    setError(null);
-    onOpenChange(false);
-  };
-  const submit = (e: React.FormEvent) => {
-    e.preventDefault();
-    const name = f.guestName.trim().replace(/\s+/g, " ");
-    if (name.split(" ").length < 2) return setError("Enter the guest's full name.");
-    if (f.phone.replace(/\D/g, "").length < 7)
-      return setError("Enter a phone number so we can follow up.");
-    if (f.arrivalDate < DEMO_DATE) return setError("Arrival can't be in the past.");
-    const code = hms.createReservation(
-      {
-        guestName: name,
-        phone: f.phone.trim(),
-        email: f.email.trim() || undefined,
-        roomType: f.roomType,
-        guests: f.guests,
-        arrivalDate: f.arrivalDate,
-        nights: f.nights,
-        expectedCheckIn: f.expectedCheckIn,
-        expectedCheckOut: "12:00",
-        vip: f.vip,
-        source: f.source,
-        notes: f.notes.trim() || undefined,
-      },
-      actorFor(s, "desktop"),
-    );
-    toast.success(`Booked · ${code} · ${name}`, { duration: 3000 });
-    close();
-  };
-  return (
-    <Dialog open={open} onOpenChange={(o) => (o ? onOpenChange(true) : close())}>
-      <DialogContent data-platform="desktop" className="hms-dialog">
-        <DialogHeader>
-          <DialogTitle>New reservation</DialogTitle>
-          <DialogDescription>
-            Take the guest's details. Assign a room on the day of arrival; housekeeping then sees
-            the arrival on that room.
-          </DialogDescription>
-        </DialogHeader>
-        <form className="form-grid form-grid-2" onSubmit={submit} noValidate>
-          <label className="span-2">
-            Guest name
-            <input
-              autoFocus
-              value={f.guestName}
-              onChange={(e) => upd("guestName", e.target.value)}
-              placeholder="e.g. Ms. Laila Mansour"
-              autoComplete="off"
-            />
-          </label>
-          <label>
-            Phone
-            <input
-              value={f.phone}
-              onChange={(e) => upd("phone", e.target.value)}
-              placeholder="+974 5555 0000"
-              inputMode="tel"
-              dir="ltr"
-            />
-          </label>
-          <label>
-            Email <span className="label-optional">optional</span>
-            <input
-              type="email"
-              value={f.email}
-              onChange={(e) => upd("email", e.target.value)}
-              placeholder="guest@example.com"
-              dir="ltr"
-            />
-          </label>
-          <label>
-            Arrival date
-            <input
-              type="date"
-              value={f.arrivalDate}
-              min={DEMO_DATE}
-              onChange={(e) => upd("arrivalDate", e.target.value)}
-            />
-          </label>
-          <label>
-            Expected arrival time
-            <input
-              type="time"
-              value={f.expectedCheckIn}
-              onChange={(e) => upd("expectedCheckIn", e.target.value)}
-            />
-          </label>
-          <label>
-            Nights
-            <input
-              type="number"
-              min={1}
-              max={60}
-              value={f.nights}
-              onChange={(e) => upd("nights", Math.max(1, Number(e.target.value) || 1))}
-            />
-          </label>
-          <label>
-            Guests
-            <input
-              type="number"
-              min={1}
-              max={8}
-              value={f.guests}
-              onChange={(e) => upd("guests", Math.max(1, Number(e.target.value) || 1))}
-            />
-          </label>
-          <label>
-            Room type
-            <select
-              value={f.roomType}
-              onChange={(e) => upd("roomType", e.target.value as RoomType)}
-            >
-              {ROOM_TYPES.map((t) => (
-                <option key={t}>{t}</option>
-              ))}
-            </select>
-          </label>
-          <label>
-            Booked by
-            <select
-              value={f.source}
-              onChange={(e) => upd("source", e.target.value as Reservation["source"])}
-            >
-              {(["Phone", "Email", "Walk-in", "Website"] as const).map((t) => (
-                <option key={t}>{t}</option>
-              ))}
-            </select>
-          </label>
-          <label className="span-2">
-            Notes <span className="label-optional">optional</span>
-            <input
-              value={f.notes}
-              onChange={(e) => upd("notes", e.target.value)}
-              placeholder="e.g. Late flight, baby cot"
-            />
-          </label>
-          <label className="span-2 request-urgent">
-            <Switch checked={f.vip} onCheckedChange={(v) => upd("vip", v)} /> VIP guest
-          </label>
-          <p className="muted-line span-2">
-            <CalendarDays aria-hidden="true" className="inline-icon" /> {fmtDay(f.arrivalDate)} →{" "}
-            {fmtDay(addDays(f.arrivalDate, f.nights))}
-          </p>
-          {error ? (
-            <p className="form-error span-2" role="alert">
-              {error}
-            </p>
-          ) : null}
-          <DialogFooter className="span-2">
-            <Button type="button" variant="hmsGhost" size="hmsMd" onClick={close}>
-              Cancel
-            </Button>
-            <Button type="submit" variant="hmsPrimary" size="hmsMd">
-              Save reservation
-            </Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
-  );
-}
 
 /* ───────────── Follow-up call ───────────── */
 

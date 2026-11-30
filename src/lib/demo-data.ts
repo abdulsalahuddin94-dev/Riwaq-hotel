@@ -565,7 +565,8 @@ export const guestRequestLabel: Record<GuestRequestType, string> = {
 /** A booking taken by reception (phone, email, walk-in). Same core fields as the staff app's Reservation
  * (EmG38/hotel-hearth-ops): code, guestName, roomType, nights, guests, expectedCheckIn/Out, status, roomId, vip.
  * Dates are ISO days; the demo's "today" is DEMO_DATE. */
-export type ReservationStatus = "expected" | "checked_in" | "no_show" | "cancelled";
+export type ReservationStatus = "expected" | "checked_in" | "checked_out" | "no_show" | "cancelled";
+export type PaymentMethod = "Card" | "Cash" | "Company";
 export type FollowUpOutcome = "coming" | "no_answer" | "cancelled" | "no_show";
 export type FollowUp = { at: number; by: string; outcome: FollowUpOutcome; note?: string | undefined; newTime?: string | undefined };
 export type Reservation = {
@@ -590,7 +591,49 @@ export type Reservation = {
   /** Returning guest: number of past stays and what they asked for before (guest preference memory). */
   stays?: number | undefined;
   prefs?: string[] | undefined;
+  /** The room type the guest pays for. Differs from roomType after a complimentary upgrade. Defaults to roomType. */
+  priceType?: RoomType | undefined;
+  /** How the stay is guaranteed at booking, then how it is settled at check-in. */
+  payment?: PaymentMethod | undefined;
+  idNumber?: string | undefined;
+  keys?: number | undefined;
+  checkedInAt?: number | undefined;
+  checkedOutAt?: number | undefined;
+  /** What changed on this booking and who changed it (dates, room, upgrade, check-in, check-out). */
+  history?: { at: number; by: string; text: string }[] | undefined;
 };
+
+/** Best available rate per night in QAR, rates include service charge and taxes. Thursday and Friday nights are 15% higher. */
+export const ROOM_RATES: Record<RoomType, number> = { Standard: 950, Deluxe: 1400, Suite: 2600 };
+export const ROOM_TYPES: RoomType[] = ["Standard", "Deluxe", "Suite"];
+
+export function isWeekendNight(iso: string) {
+  const dow = new Date(`${iso}T12:00:00Z`).getUTCDay();
+  return dow === 4 || dow === 5;
+}
+
+export function nightlyRate(type: RoomType, iso: string) {
+  const base = ROOM_RATES[type];
+  return isWeekendNight(iso) ? Math.round((base * 1.15) / 10) * 10 : base;
+}
+
+/** The nights of a stay as ISO days (the night of the arrival day up to the night before departure). */
+export function stayNights(arrival: string, nights: number) {
+  return Array.from({ length: Math.max(0, nights) }, (_, i) => addDays(arrival, i));
+}
+
+export function stayTotal(type: RoomType, arrival: string, nights: number) {
+  return stayNights(arrival, nights).reduce((sum, d) => sum + nightlyRate(type, d), 0);
+}
+
+export function fmtQar(n: number) {
+  return `QAR ${Math.round(n).toLocaleString("en-US")}`;
+}
+
+/** Whole days from a to b (ISO days). */
+export function daysBetween(a: string, b: string) {
+  return Math.round((Date.parse(`${b}T12:00:00Z`) - Date.parse(`${a}T12:00:00Z`)) / 86400000);
+}
 
 export const DEMO_DATE = "2026-09-23";
 /** Minutes after the expected arrival time before reception is asked to follow up. Starting value, configurable later. */
@@ -956,30 +999,101 @@ export function buildSeed(): SeedState {
   };
 }
 
+const FIRST = [
+  ["Mr.", "Omar"], ["Ms.", "Nadia"], ["Mr.", "Thomas"], ["Mrs.", "Reem"], ["Mr.", "Kenji"], ["Ms.", "Hannah"], ["Dr.", "Salem"], ["Mrs.", "Priya"],
+  ["Mr.", "Marco"], ["Ms.", "Leila"], ["Mr.", "Ahmed"], ["Mrs.", "Olivia"], ["Mr.", "Yousef"], ["Ms.", "Ines"], ["Mr.", "David"], ["Mrs.", "Noura"],
+  ["Mr.", "Rashid"], ["Ms.", "Chloe"], ["Mr.", "Hassan"], ["Mrs.", "Anna"], ["Mr.", "Sultan"], ["Ms.", "Mei"], ["Mr.", "Patrick"], ["Mrs.", "Fatma"],
+] as const;
+const LAST = ["Al Kuwari", "Schmidt", "Al Hajri", "Okafor", "Haddad", "Novak", "Al Mahmoud", "Fernandes", "Kim", "Al Sulaiti", "Moreau", "Rahimi", "Petrov", "Al Ansari", "Walsh", "Nakamura", "Al Mannai", "Costa", "Ibrahim", "Lindqvist", "Al Naimi", "Brennan", "Saleh", "Varga", "Al Mazrouei", "Dubois", "Tanaka", "Al Emadi", "Rossi", "Mensah", "Al Marzouqi", "Hughes"];
+const NOTES = ["Airport pick-up booked", "Celebrating a birthday", "Business trip · invoice to company", "Honeymoon", "Baby cot in room", "Late flight, arrives after 22:00", "Sea view if possible", "Allergic to nuts"];
+
 function seedReservations(rooms: Room[]): Reservation[] {
+  const rand = mulberry32(48210);
   const list: Reservation[] = [];
   let n = 48210;
-  const phone = (i: number) => `+974 55${String(10 + i).padStart(2, "0")} ${String(1000 + i * 137).slice(-4)}`;
-  const add = (r: Omit<Reservation, "id" | "code" | "followUps" | "createdBy" | "expectedCheckOut"> & { expectedCheckOut?: string }) => {
-    n += 1;
-    list.push({ expectedCheckOut: "12:00", ...r, id: `res-${n}`, code: `MD-${n}`, createdBy: n % 2 ? "te" : "dm", followUps: [] });
+  let nameIdx = 0;
+  const used = new Set<string>(guests);
+  const newName = () => {
+    for (let tries = 0; ; tries++) {
+      const [title, first] = FIRST[nameIdx % FIRST.length]!;
+      const last = LAST[(nameIdx * 7 + Math.floor(nameIdx / FIRST.length)) % LAST.length]!;
+      nameIdx += 1;
+      const name = `${title} ${first} ${last}`;
+      if (!used.has(name) || tries > 800) {
+        used.add(name);
+        return name;
+      }
+    }
   };
-  // Today's arrivals that already have a room on the board.
+  const phone = (i: number) => `+974 55${String(10 + (i % 90)).padStart(2, "0")} ${String(1000 + i * 137).slice(-4)}`;
+  const sources: Reservation["source"][] = ["Website", "Phone", "Email", "Website", "Walk-in"];
+  const add = (r: Omit<Reservation, "id" | "code" | "followUps" | "createdBy" | "expectedCheckOut" | "phone"> & { expectedCheckOut?: string; phone?: string }) => {
+    n += 1;
+    list.push({ expectedCheckOut: "12:00", phone: phone(n - 48210), ...r, id: `res-${n}`, code: `MD-${n}`, createdBy: n % 2 ? "te" : "dm", followUps: [] });
+  };
+  /** First night each room is free from, so seeded stays never overlap. */
+  const freeFrom = new Map<string, string>();
+
+  // Guests who checked out this morning: their rooms are the departure cleans on the board.
   rooms
-    .filter((r) => r.arrival && /^\d{1,2}:\d{2}$/.test(r.arrival.eta))
+    .filter((r) => r.occupancy === "VACANT" && !r.block)
     .forEach((r, i) => {
-      const returning = !!r.vip || i % 3 === 0;
-      add({ guestName: r.arrival!.guest, phone: phone(i), roomType: r.type, guests: 1 + (i % 3), arrivalDate: DEMO_DATE, nights: 1 + (i % 4), expectedCheckIn: r.arrival!.eta, status: "expected", roomId: r.number, vip: !!r.vip, source: i % 3 === 0 ? "Email" : i % 3 === 1 ? "Phone" : "Website", ...(returning ? { stays: 2 + (i % 4), prefs: PREFS[i % PREFS.length] } : {}) });
+      const nights = 1 + (i % 4);
+      add({ guestName: newName(), roomType: r.type, guests: 1 + (i % 3), arrivalDate: addDays(DEMO_DATE, -nights), nights, expectedCheckIn: "15:00", status: "checked_out", roomId: r.number, vip: false, source: sources[i % sources.length]!, payment: i % 3 ? "Card" : "Cash", checkedOutAt: 6 * 60 + 40 + ((i * 7) % 60) });
+      freeFrom.set(r.number, DEMO_DATE);
     });
-  // Late today and yesterday's no-show candidate: these need a follow-up call.
-  add({ guestName: "Mr. Karim Haddad", phone: phone(31), roomType: "Standard", guests: 2, arrivalDate: DEMO_DATE, nights: 2, expectedCheckIn: "09:30", status: "expected", roomId: null, vip: false, source: "Phone", notes: "Flying in from Amman" });
-  add({ guestName: "Ms. Aisha Rahman", phone: phone(32), roomType: "Deluxe", guests: 1, arrivalDate: DEMO_DATE, nights: 3, expectedCheckIn: "10:00", status: "expected", roomId: null, vip: false, source: "Phone" });
-  add({ guestName: "Mr. Daniel Weber", phone: phone(33), roomType: "Suite", guests: 2, arrivalDate: addDays(DEMO_DATE, -1), nights: 4, expectedCheckIn: "18:00", status: "expected", roomId: null, vip: true, source: "Email", notes: "Anniversary · flowers in room", stays: 3, prefs: ["Flowers in the room", "Room at 21°C"] });
-  // Upcoming.
-  add({ guestName: "Mrs. Huda Al Marri", phone: phone(34), roomType: "Suite", guests: 3, arrivalDate: addDays(DEMO_DATE, 1), nights: 2, expectedCheckIn: "15:00", status: "expected", roomId: null, vip: true, source: "Phone", stays: 5, prefs: ["Prayer mat and Qibla card", "Arabic coffee and dates on arrival", "Connecting room for the children"] });
-  add({ guestName: "Mr. Arjun Mehta", phone: phone(35), roomType: "Standard", guests: 1, arrivalDate: addDays(DEMO_DATE, 2), nights: 1, expectedCheckIn: "14:00", status: "expected", roomId: null, vip: false, source: "Website" });
-  add({ guestName: "Ms. Elena Rossi", phone: phone(36), roomType: "Deluxe", guests: 2, arrivalDate: addDays(DEMO_DATE, 4), nights: 5, expectedCheckIn: "16:30", status: "expected", roomId: null, vip: false, source: "Email" });
-  add({ guestName: "Mr. Faisal Al Nuaimi", phone: phone(37), roomType: "Standard", guests: 2, arrivalDate: addDays(DEMO_DATE, 9), nights: 3, expectedCheckIn: "13:00", status: "expected", roomId: null, vip: false, source: "Walk-in" });
+
+  // In-house guests on every occupied room; about one in four leaves today.
+  rooms
+    .filter((r) => r.occupancy === "OCCUPIED")
+    .forEach((r, i) => {
+      const name = newName();
+      r.guest = name;
+      const back = 1 + (i % 4);
+      const ahead = i % 4 === 1 ? 0 : 1 + ((i * 3) % 5);
+      const returning = i % 5 === 0;
+      add({ guestName: name, roomType: r.type, guests: 1 + (i % 3), arrivalDate: addDays(DEMO_DATE, -back), nights: back + ahead, expectedCheckIn: "15:00", status: "checked_in", roomId: r.number, vip: r.type === "Suite" && i % 2 === 0, source: sources[(i + 2) % sources.length]!, payment: i % 4 === 2 ? "Company" : "Card", idNumber: `P${String(7340000 + i * 4111).slice(0, 7)}`, keys: 2, checkedInAt: -(back * 24 * 60) + 15 * 60, notes: i % 6 === 3 ? NOTES[i % NOTES.length] : undefined, ...(returning ? { stays: 2 + (i % 3), prefs: PREFS[i % PREFS.length] } : {}) });
+      freeFrom.set(r.number, addDays(DEMO_DATE, ahead));
+    });
+
+  // Today's arrivals that already have a room on the board (including the two guests waiting in the lobby).
+  rooms
+    .filter((r) => r.arrival)
+    .forEach((r, i) => {
+      const waiting = !!r.queue;
+      const returning = !!r.vip || i % 3 === 0;
+      const nights = 1 + (i % 4);
+      add({ guestName: r.arrival!.guest, roomType: r.type, guests: 1 + (i % 3), arrivalDate: DEMO_DATE, nights, expectedCheckIn: waiting ? (i % 2 ? "10:30" : "10:45") : r.arrival!.eta, status: "expected", roomId: r.number, vip: !!r.vip, source: i % 3 === 0 ? "Email" : i % 3 === 1 ? "Phone" : "Website", payment: "Card", notes: r.note?.replace(/^VIP · /, ""), ...(returning ? { stays: 2 + (i % 4), prefs: PREFS[i % PREFS.length] } : {}) });
+      freeFrom.set(r.number, addDays(DEMO_DATE, nights));
+    });
+
+  // Late today and yesterday's no-show candidate: these need a follow-up call. No room yet.
+  add({ guestName: "Mr. Karim Haddad", phone: phone(31), roomType: "Standard", guests: 2, arrivalDate: DEMO_DATE, nights: 2, expectedCheckIn: "09:30", status: "expected", roomId: null, vip: false, source: "Phone", notes: "Flying in from Amman", payment: "Card" });
+  add({ guestName: "Ms. Aisha Rahman", phone: phone(32), roomType: "Deluxe", guests: 1, arrivalDate: DEMO_DATE, nights: 3, expectedCheckIn: "10:00", status: "expected", roomId: null, vip: false, source: "Phone", payment: "Card" });
+  add({ guestName: "Mr. Daniel Weber", phone: phone(33), roomType: "Suite", guests: 2, arrivalDate: addDays(DEMO_DATE, -1), nights: 4, expectedCheckIn: "18:00", status: "expected", roomId: null, vip: true, source: "Email", notes: "Anniversary · flowers in room", stays: 3, prefs: ["Flowers in the room", "Room at 21°C"], payment: "Card" });
+  // Upcoming without a room yet: they sit in the "No room yet" lane until someone places them.
+  add({ guestName: "Mrs. Huda Al Marri", phone: phone(34), roomType: "Suite", guests: 3, arrivalDate: addDays(DEMO_DATE, 1), nights: 2, expectedCheckIn: "15:00", status: "expected", roomId: null, vip: true, source: "Phone", stays: 5, prefs: ["Prayer mat and Qibla card", "Arabic coffee and dates on arrival", "Connecting room for the children"], payment: "Card" });
+  add({ guestName: "Mr. Arjun Mehta", phone: phone(35), roomType: "Standard", guests: 1, arrivalDate: addDays(DEMO_DATE, 2), nights: 1, expectedCheckIn: "14:00", status: "expected", roomId: null, vip: false, source: "Website", payment: "Card" });
+  add({ guestName: "Ms. Elena Rossi", phone: phone(36), roomType: "Deluxe", guests: 2, arrivalDate: addDays(DEMO_DATE, 4), nights: 5, expectedCheckIn: "16:30", status: "expected", roomId: null, vip: false, source: "Email", payment: "Card" });
+  add({ guestName: "Mr. Faisal Al Nuaimi", phone: phone(37), roomType: "Standard", guests: 2, arrivalDate: addDays(DEMO_DATE, 9), nights: 3, expectedCheckIn: "13:00", status: "expected", roomId: null, vip: false, source: "Walk-in", payment: "Cash" });
+
+  // Future bookings already placed on rooms, about two thirds full over the next three weeks.
+  // Vacant rooms with no arrival stay free tonight, so the desk can sell them to walk-ins.
+  const horizon = addDays(DEMO_DATE, 24);
+  // Each room gets a booking pace: busy rooms run back to back, quiet ones keep long gaps the desk can sell.
+  for (const r of rooms) {
+    const pace = rand();
+    const gap = () => (pace < 0.4 ? Math.floor(rand() * 1.6) : pace < 0.75 ? 1 + Math.floor(rand() * 4) : 4 + Math.floor(rand() * 7));
+    let day = freeFrom.get(r.number) ?? DEMO_DATE;
+    if (r.block) day = addDays(DEMO_DATE, 2);
+    if (day === DEMO_DATE) day = addDays(DEMO_DATE, 1 + Math.floor(rand() * 2));
+    day = addDays(day, pace < 0.75 ? Math.floor(rand() * 2.2) : 2 + Math.floor(rand() * 4));
+    while (day < horizon) {
+      const nights = 1 + Math.floor(rand() * (r.type === "Suite" ? 4 : 5));
+      add({ guestName: newName(), roomType: r.type, guests: 1 + Math.floor(rand() * 3), arrivalDate: day, nights, expectedCheckIn: `${14 + Math.floor(rand() * 6)}:${rand() < 0.5 ? "00" : "30"}`, status: "expected", roomId: r.number, vip: r.type === "Suite" && rand() < 0.3, source: sources[Math.floor(rand() * 4)]!, payment: rand() < 0.85 ? "Card" : "Company", notes: rand() < 0.15 ? NOTES[Math.floor(rand() * NOTES.length)] : undefined });
+      day = addDays(day, nights + gap());
+    }
+  }
   return list;
 }
 
