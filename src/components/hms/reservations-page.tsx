@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { CalendarDays, CheckCircle2, Clock, Crown, LogIn, Phone, Plus, Search, X } from "./msym";
 import { toast } from "sonner";
+import { SearchField, SelectField, TextField, TimeField } from "./fields";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -123,15 +124,7 @@ function ReservationsContent() {
             </p>
           </div>
           <div className="toolbar-actions">
-            <label className="room-search users-search">
-              <Search aria-hidden="true" />
-              <input
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder="Name, code or phone"
-                aria-label="Search bookings"
-              />
-            </label>
+            <SearchField className="users-search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Name, code or phone" aria-label="Search bookings" />
             <Button variant="hmsSecondary" size="hmsMd" onClick={() => bookingUi.open({ kind: "availability" })}>
               <CalendarDays aria-hidden="true" /> Check availability
             </Button>
@@ -239,27 +232,19 @@ function ReservationsContent() {
                   </div>
                   <div className="res-room">
                     {canAssign ? (
-                      <label className="inline-select">
-                        <span className="sr-only">Room for {res.guestName}</span>
-                        <select
-                          value={res.roomId ?? ""}
-                          onChange={(e) => {
-                            hms.assignReservationRoom(res.id, e.target.value || null, actor);
-                            if (e.target.value)
-                              toast.success(`Room ${e.target.value} held for ${res.guestName}`, {
-                                duration: 2500,
-                              });
-                          }}
-                        >
-                          <option value="">Assign room</option>
-                          {roomsFor(res).map((r) => (
-                            <option key={r.number} value={r.number}>
-                              {r.number} · {wingShort(r.floor)} ·{" "}
-                              {isReady(s, r) ? "ready" : "being prepared"}
-                            </option>
-                          ))}
-                        </select>
-                      </label>
+                      <SelectField
+                        aria-label={`Room for ${res.guestName}`}
+                        value={res.roomId ?? "none"}
+                        onChange={(v) => {
+                          const room = v === "none" ? null : v;
+                          hms.assignReservationRoom(res.id, room, actor);
+                          if (room) toast.success(`Room ${room} held for ${res.guestName}`, { duration: 2500 });
+                        }}
+                        options={[
+                          { value: "none", label: "Assign room" },
+                          ...roomsFor(res).map((r) => ({ value: r.number, label: `${r.number} · ${wingShort(r.floor)}`, hint: isReady(s, r) ? "ready" : "being prepared" })),
+                        ]}
+                      />
                     ) : res.roomId ? (
                       <span>Room {res.roomId}</span>
                     ) : (
@@ -418,12 +403,7 @@ function FollowUpForm({ res, onClose }: { res: Reservation; onClose: () => void 
         {outcome === "coming" ? (
           <label>
             New arrival time
-            <input
-              type="time"
-              value={newTime}
-              onChange={(e) => setNewTime(e.target.value)}
-              autoFocus
-            />
+            <TimeField value={newTime} onChange={setNewTime} step={15} />
           </label>
         ) : null}
         {outcome === "no_show" || outcome === "cancelled" ? (
@@ -437,11 +417,7 @@ function FollowUpForm({ res, onClose }: { res: Reservation; onClose: () => void 
         ) : null}
         <label>
           Note <span className="label-optional">optional</span>
-          <input
-            value={note}
-            onChange={(e) => setNote(e.target.value)}
-            placeholder="e.g. Flight delayed, landing 15:40"
-          />
+          <TextField value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g. Flight delayed, landing 15:40" />
         </label>
         <DialogFooter>
           <Button type="button" variant="hmsGhost" size="hmsMd" onClick={onClose}>

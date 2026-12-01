@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Switch } from "@/components/ui/switch";
+import { SearchField, SelectField, TextField } from "./fields";
 import {
   fmtDuration,
   fmtTime,
@@ -78,21 +79,19 @@ export function SendRequestDialog({ open, onOpenChange, defaultRoom }: { open: b
         <form className="form-grid form-grid-2" onSubmit={submit}>
           <label>
             Room
-            <select value={selected} onChange={(e) => setRoom(e.target.value)}>
-              {rooms.map((r) => (
-                <option key={r.number} value={r.number}>{r.number}{r.guest ? ` · ${r.guest}` : r.occupancy === "OCCUPIED" ? " · occupied" : ""}</option>
-              ))}
-            </select>
+            <SelectField
+              value={selected}
+              onChange={setRoom}
+              options={rooms.map((r) => ({ value: r.number, label: r.number, hint: r.guest ? r.guest : r.occupancy === "OCCUPIED" ? "occupied" : undefined }))}
+            />
           </label>
           <label>
             Request
-            <select value={type} onChange={(e) => setType(e.target.value as GuestRequestType)}>
-              {REQUEST_TYPES.map((t) => <option key={t} value={t}>{guestRequestLabel[t]}</option>)}
-            </select>
+            <SelectField value={type} onChange={(v) => setType(v as GuestRequestType)} options={REQUEST_TYPES.map((t) => ({ value: t, label: guestRequestLabel[t] }))} />
           </label>
           <label className="span-2">
             Note {type === "other" ? null : <span className="label-optional">optional</span>}
-            <input autoFocus value={note} onChange={(e) => setNote(e.target.value)} placeholder={type === "late_checkout" ? "e.g. Leaves at 14:00" : "e.g. Two extra pillows"} />
+            <TextField autoFocus value={note} onChange={(e) => setNote(e.target.value)} placeholder={type === "late_checkout" ? "e.g. Leaves at 14:00" : "e.g. Two extra pillows"} />
           </label>
           <label className="span-2 request-urgent">
             <Switch checked={urgent} onCheckedChange={setUrgent} /> Guest is waiting for it now
@@ -138,17 +137,15 @@ export function QueueGuestDialog({ open, onOpenChange, defaultRoom }: { open: bo
         <form className="form-grid" onSubmit={submit}>
           <label>
             Guest name
-            <input autoFocus value={guest} onChange={(e) => setGuest(e.target.value)} placeholder="e.g. Mr. Adam Fouad" />
+            <TextField autoFocus value={guest} onChange={(e) => setGuest(e.target.value)} placeholder="e.g. Mr. Adam Fouad" />
           </label>
           <label>
             Room (vacant, not ready)
-            <select value={selected} onChange={(e) => setRoom(e.target.value)}>
-              {candidates.map((r) => (
-                <option key={r.number} value={r.number}>
-                  {r.number} · {r.type} · {displayStatus(r, s.settings).replace(/_/g, " ").toLowerCase()}
-                </option>
-              ))}
-            </select>
+            <SelectField
+              value={selected}
+              onChange={setRoom}
+              options={candidates.map((r) => ({ value: r.number, label: `${r.number} · ${r.type}`, hint: displayStatus(r, s.settings).replace(/_/g, " ").toLowerCase() }))}
+            />
           </label>
           <DialogFooter>
             <Button type="button" variant="hmsGhost" size="hmsMd" onClick={() => onOpenChange(false)}>Cancel</Button>
@@ -229,10 +226,7 @@ export function EventLogDialog({ open, onOpenChange, onOpenRoom }: { open: boole
           <DialogTitle>Audit log · today</DialogTitle>
           <DialogDescription>Append-only record of every action — who, what, when, which room.</DialogDescription>
         </DialogHeader>
-        <label className="dialog-search">
-          <Search aria-hidden="true" />
-          <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Filter by room, person, or action" autoFocus />
-        </label>
+        <SearchField className="dialog-search-field" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Filter by room, person, or action" aria-label="Filter the audit log" autoFocus />
         <ol className="audit-list audit-list-scroll">
           {events.map((e) => (
             <li key={e.id} className={cn(e.override && "audit-override")}>

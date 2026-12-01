@@ -112,6 +112,15 @@ Example reply (Egyptian Arabic, the way Claude would answer @EmG38 or Abdul):
 
 ---
 
+## PD-10 · One design-system component per job; no native or look-alike controls
+- **Decided:** 2026-12-01. By @abdulsalahuddin94-dev. **Owner sign-off.**
+- **What:** Every screen uses the design system's components: `src/components/ui/*` (shadcn/Radix) and the Riwaq form fields in `src/components/hms/fields.tsx` (text, search, number, date, time, list, choice cards, calendar grid), with `Switch`, `Button`, `Dialog`, `Popover`. No native `<select>`, date, time, number, checkbox or radio inputs, and no second component that does the same job in a different way. A missing control is added to the design system first (component + `.ds-*` styles + a row in `design-system.md` §Form fields), then used. The staff phone app (`mobile-*.tsx`) follows the same rule with its own mobile set.
+- **Why / basis:** Abdul: "I need to use the design system, don't use different components at the same project"; once the project is done the team turns this code into the design system and component library, so each job must have exactly one component. Native pickers also look and behave differently per browser and break the Marsa Dhahab look. Basis: design-system practice (one source of truth per pattern; Atomic Design), WCAG 2.2 consistency (SC 3.2.4 Consistent Identification).
+- **If changed:** the extracted library gets duplicates and browser-native gaps; screens drift apart; Lovable and Claude edits re-introduce off-system controls.
+- **Where:** `src/components/hms/fields.tsx`, `src/components/ui/*`, `src/styles.css` (`.ds-*`), `docs/design-system.md` §7·3.
+
+---
+
 ## Adding a new protected decision
 When a choice was argued for (research, owner discussion, a standard) and a later person could reasonably "simplify" it away, add a `PD-xx` entry here with What, Why, Basis, If changed and Where, and a row in `docs/decision-log.md`. Use the next free number; never reuse one.
 

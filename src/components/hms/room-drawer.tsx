@@ -2,6 +2,7 @@ import { useState } from "react";
 import { AlertTriangle, CheckCircle2, ClipboardCheck, Clock, LogIn, LogOut, RotateCcw, Send, ShieldCheck, UserRoundCog, XCircle, Zap } from "./msym";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { SelectField } from "./fields";
 import { Sheet, SheetContent } from "@/components/ui/sheet";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { AI_INSPECTOR_NAME, fmtDuration, fmtTime, guestRequestLabel, hkLabel, inspectionPoints } from "@/lib/demo-data";
@@ -154,22 +155,18 @@ function RoomDrawerBody({ number }: { number: string }) {
           </Button>
         ) : null}
         {isManager && !room.block ? (
-          <label className="inline-select">
-            <UserRoundCog aria-hidden="true" />
-            <span className="sr-only">Assign attendant</span>
-            <select
-              value={room.attendant ?? ""}
-              onChange={(event) => {
-                hms.assignRoom(number, event.target.value || null, actor);
-                toast.success(event.target.value ? `Assigned to ${staffName(s, event.target.value)}` : "Room unassigned", { duration: 2500 });
-              }}
-            >
-              <option value="">Unassigned</option>
-              {attendants.map((a) => (
-                <option key={a.id} value={a.id}>{a.name}</option>
-              ))}
-            </select>
-          </label>
+          <SelectField
+            className="drawer-assign"
+            aria-label="Assign attendant"
+            lead={<UserRoundCog aria-hidden="true" className="ds-lead" />}
+            value={room.attendant ?? "none"}
+            onChange={(v) => {
+              const who = v === "none" ? null : v;
+              hms.assignRoom(number, who, actor);
+              toast.success(who ? `Assigned to ${staffName(s, who)}` : "Room unassigned", { duration: 2500 });
+            }}
+            options={[{ value: "none", label: "Unassigned" }, ...attendants.map((a) => ({ value: a.id, label: a.name }))]}
+          />
         ) : null}
       </div>
 

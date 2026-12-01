@@ -27,6 +27,7 @@ import {
   X,
 } from "./msym";
 import { Button } from "@/components/ui/button";
+import { TextField } from "./fields";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import {
   AI_PLANNER_NAME,
@@ -960,7 +961,7 @@ function AssistantChat({ onOpenRoom }: { onOpenRoom: (n: string) => void }) {
           ask(draft);
         }}
       >
-        <input
+        <TextField
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
           placeholder="Ask about rooms, staff, arrivals…"

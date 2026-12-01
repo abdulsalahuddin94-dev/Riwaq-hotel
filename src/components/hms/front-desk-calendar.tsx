@@ -11,7 +11,6 @@ import {
   LogIn,
   LogOut,
   Plus,
-  Search,
   Today,
   Wrench,
   X,
@@ -19,7 +18,6 @@ import {
 } from "./msym";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { Calendar as DayGrid } from "@/components/ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import {
   addDays,
@@ -51,6 +49,7 @@ import { QueueGuestDialog } from "./desktop-dialogs";
 import { DesktopShell, useDesktop } from "./desktop-shell";
 import { ReceptionPanels } from "./desktop-pages";
 import { StatusChip } from "./status";
+import { CalendarGrid, dateToIso, fmtShort, fmtWeekday, isoToDate, SearchField, SelectField } from "./fields";
 
 export function FrontDeskPage() {
   return (
@@ -489,22 +488,21 @@ function Calendar({
       </div>
 
         <div className="tc-filters">
-          <label className="room-search tc-search">
-            <Search aria-hidden="true" />
-            <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Guest, code or room" aria-label="Find a guest or room" />
-          </label>
-          <select className="tc-select-input" value={wing} onChange={(e) => setWing(Number(e.target.value))} aria-label="Wing">
-            <option value={0}>All wings</option>
-            {[1, 2, 3, 4, 5].map((f) => (
-              <option key={f} value={f}>{wingShort(f)}</option>
-            ))}
-          </select>
-          <select className="tc-select-input" value={type} onChange={(e) => setType(e.target.value as RoomType | "")} aria-label="Room type">
-            <option value="">All types</option>
-            {ROOM_TYPES.map((t) => (
-              <option key={t}>{t}</option>
-            ))}
-          </select>
+          <SearchField className="tc-search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Guest, code or room" aria-label="Find a guest or room" />
+          <SelectField
+            className="tc-select-input"
+            aria-label="Wing"
+            value={String(wing)}
+            onChange={(v) => setWing(Number(v))}
+            options={[{ value: "0", label: "All wings" }, ...[1, 2, 3, 4, 5].map((f) => ({ value: String(f), label: wingShort(f) }))]}
+          />
+          <SelectField
+            className="tc-select-input"
+            aria-label="Room type"
+            value={type || "all"}
+            onChange={(v) => setType(v === "all" ? "" : (v as RoomType))}
+            options={[{ value: "all", label: "All types" }, ...ROOM_TYPES.map((t) => ({ value: t, label: t }))]}
+          />
           <span className="tc-room-count">{shownRooms} rooms · {nDays} nights</span>
         </div>
 
@@ -694,20 +692,6 @@ function packLanes(list: Reservation[]) {
 
 /* ---------- Date navigator ---------- */
 
-const isoToDate = (iso: string) => {
-  const [y, m, d] = iso.split("-").map(Number);
-  return new Date(y!, m! - 1, d!);
-};
-const dateToIso = (d: Date) =>
-  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-const fmtShort = (iso: string, withYear = false) => {
-  const d = isoToDate(iso);
-  return `${d.getDate()} ${MONTHS[d.getMonth()]}${withYear ? ` ${d.getFullYear()}` : ""}`;
-};
-const fmtWeekday = (iso: string) => `${WEEKDAYS[isoToDate(iso).getDay()]} ${fmtShort(iso)}`;
-
 /**
  * Toolbar date control: one segmented group (earlier · Today · later) and a range button that
  * opens the design-system calendar. The picked day becomes the window's second column, so the
@@ -809,28 +793,13 @@ function DateNavigator({
             ))}
           </div>
           <div className="dn-picker">
-            <DayGrid
+            <CalendarGrid
               mode="range"
-              className="dn-grid"
               month={month}
               onMonthChange={setMonth}
               selected={{ from: isoToDate(start), to: isoToDate(last) }}
               onSelect={(_, day) => go(dateToIso(day))}
               today={isoToDate(today)}
-              weekStartsOn={0}
-              fixedWeeks
-              modifiers={{ weekend: { dayOfWeek: [4, 5] } }}
-              modifiersClassNames={{ weekend: "dn-weekend" }}
-              components={{
-                Chevron: ({ orientation, className }) =>
-                  orientation === "left" ? (
-                    <ChevronLeft aria-hidden="true" className={className} />
-                  ) : orientation === "right" ? (
-                    <ChevronRight aria-hidden="true" className={className} />
-                  ) : (
-                    <ChevronDown aria-hidden="true" className={className} />
-                  ),
-              }}
             />
             <div className="dn-foot">
               <span className="dn-key"><i className="dn-key-view" aria-hidden="true" /> On screen</span>

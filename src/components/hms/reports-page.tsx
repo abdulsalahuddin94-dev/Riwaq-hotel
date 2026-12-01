@@ -18,6 +18,7 @@ import {
 } from "recharts";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { SelectField } from "./fields";
 import { wingLabel, fmtTime, property, type Room, type RoomStatus, statusMeta } from "@/lib/demo-data";
 import { activeMinutes, demoNow, displayStatus, type HmsState, stdMinutes, useHms } from "@/lib/hms-store";
 import { cn } from "@/lib/utils";
@@ -337,13 +338,13 @@ export function ReportsContent() {
             </button>
           ))}
         </div>
-        <label className="report-select">
-          <span>Wing</span>
-          <select value={floor} onChange={(e) => setFloor(e.target.value)}>
-            <option value="all">All wings</option>
-            {[1, 2, 3, 4, 5].map((f) => <option key={f} value={f}>{wingLabel(f)}</option>)}
-          </select>
-        </label>
+        <SelectField
+          className="report-select-field"
+          aria-label="Wing"
+          value={floor}
+          onChange={setFloor}
+          options={[{ value: "all", label: "All wings" }, ...[1, 2, 3, 4, 5].map((f) => ({ value: String(f), label: wingLabel(f) }))]}
+        />
         <span className="report-note">Today is live · earlier days compared at the same time of day ({fmtTime(d.now)})</span>
         <Button variant="hmsGhost" size="hmsMd" className="ms-auto" onClick={() => window.print()}>
           <Printer aria-hidden="true" /> Print / PDF
