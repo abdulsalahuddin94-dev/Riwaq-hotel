@@ -1459,19 +1459,37 @@ img.staff-avatar-photo{display:block;border-radius:50%;object-fit:cover;backgrou
 .user-avatar-img{width:100%;height:100%;border-radius:50%;object-fit:cover}.user-avatar:has(.user-avatar-img){overflow:hidden;padding:0}
 .floor-total{margin-inline-start:6px;color:var(--neutral-500);font-size:12px;font-weight:500}
 
-/* ───────── Live Board · Map view (resort-map-view.tsx): 3D resort, portrait, north up ───────── */
-/* Surfaces are the design-system Card (stage = inset + media tone, side panel = inset). Overlays on the map are
-   light glass pills that match the page (white, hairline border, card shadow), one radius per role. */
+/* ───────── Live Board · Map view (resort-map-view.tsx): the 3D resort is the main view ───────── */
+/* Wing buttons above the map, the wing drawer beside it, nothing over the model but the room being looked at.
+   Surfaces are the design-system Card (stage = inset + media tone, wing drawer = inset). Overlays on the map are
+   light glass pills that match the page (white, hairline border, soft shadow), one radius per role. */
+.resort-map{display:grid;gap:var(--space-2);padding:var(--space-2);border-top:1px solid var(--neutral-100)}
+/* wing buttons: one per wing, name + work left (icon + words) */
+.rm-wingbar{display:flex;flex-wrap:wrap;gap:var(--space-1)}
+.rm-wingbtn{display:inline-flex;align-items:center;gap:var(--space-1);min-height:40px;padding:var(--space-half) var(--space-half) var(--space-half) var(--space-2);border:1px solid var(--border);border-radius:var(--radius-pill);background:var(--card);color:var(--foreground);font:inherit;font-size:13px;cursor:pointer;transition:border-color 160ms var(--ease),background 160ms var(--ease)}
+.rm-wingbtn:hover,.rm-wingbtn:focus-visible{border-color:var(--brass-400);outline:none}
+.rm-wingbtn-on{border-color:var(--neutral-900);background:var(--neutral-900);color:#fff}
+.rm-wingbtn-on:hover,.rm-wingbtn-on:focus-visible{border-color:var(--neutral-900)}
+.rm-wingbtn-name{font-weight:600;white-space:nowrap}
+.rm-wingbtn-meta{padding-inline-end:var(--space-1);opacity:.75;white-space:nowrap}
+.rm-wingbtn-sos{border-color:var(--error-500)}
+/* map + wing drawer */
+.resort-map-body{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--space-2)}
+.resort-map-body-open{grid-template-columns:minmax(0,1fr) 340px}
+@media (max-width:1000px){.resort-map-body-open{grid-template-columns:minmax(0,1fr)}}
+.resort-map-stage{position:relative;height:clamp(520px,74vh,880px);overflow:hidden;isolation:isolate;background:var(--neutral-100)}
+.rm-drawer{display:flex;flex-direction:column;gap:var(--space-2);height:clamp(520px,74vh,880px);overflow:auto;scrollbar-width:thin;animation:rm-drawer-in 220ms var(--ease)}
+@keyframes rm-drawer-in{from{opacity:0;transform:translateX(16px)}to{opacity:1;transform:none}}
+.rm-drawer-head{display:flex;align-items:flex-start;justify-content:space-between;gap:var(--space-1)}
+.rm-drawer-head h3{font-family:var(--font-display,Georgia,serif);font-size:20px;font-weight:600;line-height:1.15}
+.rm-drawer-head p{margin-top:var(--space-half);color:var(--muted-foreground);font-size:12px}
+.rm-rooms{display:grid;gap:var(--space-half)}
+.rm-chip-word{font-weight:600;opacity:.85}
 .board-view-switch button{display:inline-flex;align-items:center;gap:var(--space-half);white-space:nowrap}.board-view-switch svg{width:16px;height:16px}
-.resort-map{display:grid;grid-template-columns:auto minmax(320px,1fr);align-items:start;gap:var(--space-2);padding:var(--space-2);border-top:1px solid var(--neutral-100)}
-@media (max-width:1000px){.resort-map{grid-template-columns:minmax(0,1fr)}.resort-map-stage{justify-self:center;max-width:100%}}
-.resort-map-stage{position:relative;height:clamp(520px,72vh,820px);aspect-ratio:1000/1228;overflow:hidden;isolation:isolate;background:var(--neutral-100)}
-.rm-hint,.rm-bar,.rm-loading{position:absolute;z-index:6;display:flex;align-items:center;margin:0;border-radius:var(--radius-pill);background:rgb(255 255 255 / .92);color:var(--foreground);border:1px solid var(--border);box-shadow:0 4px 16px rgb(20 35 63 / .1);backdrop-filter:blur(8px)}
+.rm-hint,.rm-loading{position:absolute;z-index:6;display:flex;align-items:center;margin:0;border-radius:var(--radius-pill);background:rgb(255 255 255 / .92);color:var(--foreground);border:1px solid var(--border);box-shadow:0 4px 16px rgb(20 35 63 / .1);backdrop-filter:blur(8px)}
 .rm-hint{left:var(--space-2);bottom:var(--space-2);gap:var(--space-half);max-width:calc(100% - 96px);padding:var(--space-half) var(--space-2) var(--space-half) var(--space-1);color:var(--muted-foreground);font-size:12px;transition:opacity 200ms var(--ease)}
 .rm-hint svg{width:16px;height:16px;flex:none}
 .rm-hint-quiet{opacity:0}
-.rm-bar{left:var(--space-2);top:var(--space-2);gap:var(--space-1);max-width:calc(100% - 32px);padding:var(--space-half) var(--space-2) var(--space-half) var(--space-half)}
-.rm-bar-title{min-width:0;overflow:hidden;font-family:var(--font-display,Georgia,serif);font-size:16px;font-weight:600;text-overflow:ellipsis;white-space:nowrap}
 .rm-loading{left:50%;top:var(--space-2);gap:var(--space-1);padding:var(--space-1) var(--space-2);font-size:13px;transform:translateX(-50%);white-space:nowrap}
 .rm-loading svg{width:20px;height:20px}
 .rm-zoom{position:absolute;z-index:6;right:var(--space-2);bottom:var(--space-2);display:grid;gap:var(--space-1)}
@@ -1481,18 +1499,11 @@ img.staff-avatar-photo{display:block;border-radius:50%;object-fit:cover;backgrou
 .rm3d-on .rm-poster{opacity:0}
 .rm3d-canvas{position:absolute;inset:0;z-index:1}.rm3d-canvas canvas{display:block;touch-action:none}
 .rm3d-labels{position:absolute;inset:0;z-index:3;pointer-events:none}
-/* wing marker: white pill, name + one tag, small caret on the wing */
-.rm-pin{position:absolute;left:0;top:0;visibility:hidden;pointer-events:auto;display:inline-flex;align-items:center;gap:var(--space-1);padding:var(--space-half) var(--space-half) var(--space-half) var(--space-2);border:1px solid var(--border);border-radius:var(--radius-pill);background:rgb(255 255 255 / .95);color:var(--foreground);font:inherit;white-space:nowrap;cursor:pointer;box-shadow:0 4px 16px rgb(20 35 63 / .14);will-change:transform;transition:border-color 160ms var(--ease),box-shadow 160ms var(--ease)}
-.rm-pin::after{content:"";position:absolute;left:50%;bottom:-5px;width:8px;height:8px;margin-left:-4px;border-right:1px solid var(--border);border-bottom:1px solid var(--border);background:inherit;transform:rotate(45deg)}
-.rm-pin-static{visibility:visible;transform:translate(-50%,calc(-100% - 6px))}
-.rm-pin b{font-family:var(--font-display,Georgia,serif);font-size:15px;font-weight:600;line-height:1}
-.rm-pin:hover,.rm-pin-on,.rm-pin:focus-visible{border-color:var(--brass-400);outline:none;box-shadow:0 6px 20px rgb(20 35 63 / .2);z-index:4}
 .rm-pin-tag{display:inline-flex;align-items:center;gap:var(--space-half);padding:2px var(--space-1) 2px var(--space-half);border-radius:var(--radius-pill);font-size:11px;font-weight:600}
 .rm-pin-tag svg{width:14px;height:14px}
 .rm-tag-todo{background:var(--warning-100);color:var(--warning-800)}
 .rm-tag-ready{background:var(--success-100);color:var(--success-800)}
 .rm-tag-sos{background:var(--error-600,#c0392b);color:#fff}
-.rm-pin-sos{border-color:var(--error-500);animation:rm-sos 1.2s ease-in-out infinite}
 /* room chip: status tint + icon + number, attendant initials */
 .rm-chip{position:absolute;left:0;top:0;visibility:hidden;pointer-events:auto;display:inline-flex;align-items:center;gap:var(--space-half);padding:2px var(--space-1) 2px var(--space-half);border:1.5px solid #fff;border-radius:var(--radius-pill);font:inherit;font-size:12px;font-weight:700;white-space:nowrap;cursor:pointer;box-shadow:0 3px 10px rgb(20 35 63 / .2);will-change:transform}
 .rm-chip svg{width:15px;height:15px}
@@ -1503,13 +1514,7 @@ img.staff-avatar-photo{display:block;border-radius:50%;object-fit:cover;backgrou
 .rm-dim{opacity:.35}
 .rm-spin{animation:rm-spin 1s linear infinite}@keyframes rm-spin{to{transform:rotate(360deg)}}
 @keyframes rm-sos{0%,100%{box-shadow:0 0 0 0 rgb(220 38 38 / .7),0 3px 10px rgb(0 0 0 / .2)}50%{box-shadow:0 0 0 10px rgb(220 38 38 / 0),0 3px 10px rgb(0 0 0 / .2)}}
-@media (prefers-reduced-motion:reduce){.rm-spin,.rm-pin-sos,.rm-chip-sos{animation:none}.rm-poster{transition:none}}
-/* side panel (Card inset): everything the map leaves out */
-.rm-side{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));align-content:start;gap:var(--space-2) var(--space-3);max-height:clamp(520px,72vh,820px);overflow:auto;scrollbar-width:thin}
-.rm-side>.rm-side-head,.rm-side>.rm-counts{grid-column:1/-1}
-.rm-side-head{display:grid;gap:var(--space-half)}
-.rm-side-head h3{font-family:var(--font-display,Georgia,serif);font-size:20px;font-weight:600;line-height:1.15}
-.rm-side-head p{color:var(--muted-foreground);font-size:12px}
+@media (prefers-reduced-motion:reduce){.rm-spin,.rm-chip-sos{animation:none}.rm-poster{transition:none}.rm-drawer{animation:none}}
 .rm-counts{display:flex;flex-wrap:wrap;gap:var(--space-1)}
 .rm-counts li,.rm-row-chips>span{display:inline-flex;align-items:center;gap:var(--space-half);font-size:12px}
 .rm-sec{display:grid;align-content:start;gap:var(--space-1)}
@@ -1520,12 +1525,8 @@ img.staff-avatar-photo{display:block;border-radius:50%;object-fit:cover;backgrou
 .rm-row:disabled{cursor:default;background:transparent}
 .rm-row small{min-width:0;margin-inline-start:auto;overflow:hidden;color:var(--muted-foreground);font-size:12px;text-overflow:ellipsis;white-space:nowrap}
 .rm-row-num{min-width:36px;font-weight:700}
-.rm-row-wing{display:grid;gap:var(--space-half)}
-.rm-row-title{display:flex;align-items:baseline;gap:var(--space-1)}.rm-row-title small{margin-inline-start:0}
-.rm-row-chips{display:flex;flex-wrap:wrap;gap:var(--space-1)}
 .rm-row-sos{background:var(--error-100);color:var(--error-800)}.rm-row-sos svg{width:18px;height:18px;flex:none}.rm-row-sos:hover{background:var(--error-100)}
 .rm-empty{display:flex;align-items:center;gap:var(--space-1);color:var(--muted-foreground);font-size:13px}.rm-empty svg{width:18px;height:18px;color:var(--success-600)}
-.rm-side>button:last-child{grid-column:1/-1;justify-self:start}
 /* ───────── Smart resort (event engine, sensors, wristbands, autopilot, assistant) · 2026-11-29 ───────── */
 .heading-tools,.welcome-tools{display:flex;align-items:center;gap:10px;align-self:start}
 .welcome-hero>.welcome-tools{position:relative;z-index:2}

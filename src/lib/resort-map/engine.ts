@@ -50,7 +50,7 @@ type RoomRec = {
 type WingRec = { no: number; node: THREE.Object3D; info: WingInfo; rooms: RoomRec[]; spots: THREE.Vector3[]; hulls: [number, number][][]; outline: THREE.Group };
 
 const DEG = Math.PI / 180;
-const HOME_TILT = 22 * DEG;
+const HOME_TILT = 56 * DEG;
 const BRASS = new THREE.Color("#e0b060");
 
 /** Procedural ripple normal map (tileable sum of sines), so the water needs no external texture. */
@@ -457,13 +457,13 @@ class ResortMapEngine {
   wingHulls(no: number) { return this.wings.get(no)?.hulls ?? []; }
   roomAnchor(num: string) { return this.rooms.get(num)?.anchor ?? null; }
   isMoving() { return !!this.tween; }
-  /** Overview camera: north up, tilted 22° from straight down, framing the given ground rectangle in the
-   *  current canvas. Becomes "home" (where focusWing(null) returns) and the camera jumps there. */
+  /** Overview camera: north up, tilted 56° from straight down, framing the given ground rectangle by height only,
+   *  so the same distance works at any canvas width (wider canvases just show more on the sides). Becomes "home" (where focusWing(null) returns) and the camera jumps there. */
   fitHome(b: { minX: number; maxX: number; minZ: number; maxZ: number }) {
     const box = new THREE.Box3(new THREE.Vector3(b.minX, 0, b.minZ), new THREE.Vector3(b.maxX, 6, b.maxZ));
     const c = box.getCenter(new THREE.Vector3()).setY(0);
     const phi = HOME_TILT, theta = 0;
-    const radius = this.fitRadius(c, phi, theta, box, 0.99);
+    const radius = this.fitRadius(c, phi, theta, box, 0.96, true);
     this.home.target.copy(c);
     this.home.pos.setFromSpherical(new THREE.Spherical(radius, phi, theta)).add(c);
     if (this.fade) this.stepFade(performance.now() + 10_000);
@@ -586,7 +586,7 @@ class ResortMapEngine {
     return true;
   }
   /** smallest distance at which a box fits the view */
-  private fitRadius(target: THREE.Vector3, phi: number, theta: number, box: THREE.Box3, fill = 0.9) {
+  private fitRadius(target: THREE.Vector3, phi: number, theta: number, box: THREE.Box3, fill = 0.9, heightOnly = false) {
     const pts: THREE.Vector3[] = [];
     for (const x of [box.min.x, box.max.x]) for (const y of [box.min.y, box.max.y]) for (const z of [box.min.z, box.max.z]) pts.push(new THREE.Vector3(x, y, z));
     const cam = this.camera.clone();
@@ -596,7 +596,7 @@ class ResortMapEngine {
       cam.lookAt(target); cam.updateMatrixWorld();
       for (const p of pts) {
         v.copy(p).project(cam);
-        if (v.z > 1 || Math.abs(v.x) > fill || Math.abs(v.y) > fill * 0.92) return false;
+        if (v.z > 1 || (!heightOnly && Math.abs(v.x) > fill) || Math.abs(v.y) > fill * 0.92) return false;
       }
       return true;
     };
