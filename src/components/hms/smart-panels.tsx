@@ -686,7 +686,7 @@ function answer(s: HmsState, q: string, actor: string): Answer {
         text: "Every arrival today is on track. I'll flag one the moment its predicted ready time passes the guest's arrival.",
       };
     return {
-      text: `${rows.length} arrival${rows.length > 1 ? "s are" : " is"} at risk. Fix moves the room to the front of the fastest free attendant's list.`,
+      text: `${rows.length} arrival${rows.length > 1 ? "s are" : " is"} at risk. Fix moves the room to the front of the fastest free housekeeper's list.`,
       rows: rows.map(({ r, risk }) => ({
         label: `Room ${r.number} · ${r.arrival?.guest}`,
         value: `arrives ${fmtTime(risk!.eta)} · ${risk!.readyAt === null ? "DND/blocked" : `ready ${fmtTime(risk!.readyAt)}`}`,

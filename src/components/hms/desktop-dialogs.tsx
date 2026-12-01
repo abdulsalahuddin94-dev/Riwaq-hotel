@@ -4,7 +4,8 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Switch } from "@/components/ui/switch";
-import { SearchField, SelectField, TextField } from "./fields";
+import { NumberField, SearchField, SelectField, TextField } from "./fields";
+import { categoryById, ITEMS, itemById, itemImage, itemsText, priceLines, slaFor, type CategoryId, type Pricing, type RequestLine } from "@/lib/guest-services";
 import {
   fmtDuration,
   fmtTime,
@@ -42,40 +43,60 @@ import { Card } from "@/components/ui/card";
 
 /* ───────────── Guest request → housekeeping ───────────── */
 
-const REQUEST_TYPES: GuestRequestType[] = ["towels", "amenities", "housekeeping", "late_checkout", "other"];
+/* Reception sends the same items a guest picks on the room QR page (same pictures and prices),
+ * so the housekeeper's phone shows one kind of request whoever sent it. Front-desk asks are
+ * Reception's own job, so only the three housekeeper categories are offered here. */
+const DESK_CATEGORIES: CategoryId[] = ["housekeeping", "dining", "repairs"];
+const TYPE_FOR: Record<CategoryId, GuestRequestType> = { housekeeping: "amenities", dining: "dining", repairs: "repair", front_office: "front_desk" };
+
+function pricingText(p: Pricing) {
+  if (p.kind === "included") return "Included";
+  if (p.kind === "paid") return `QAR ${p.price}`;
+  return `First ${p.free} free, then QAR ${p.price}`;
+}
 
 export function SendRequestDialog({ open, onOpenChange, defaultRoom }: { open: boolean; onOpenChange: (open: boolean) => void; defaultRoom?: string | undefined }) {
   const s = useHms();
   const rooms = s.rooms.filter((r) => !r.block);
   const [room, setRoom] = useState("");
-  const [type, setType] = useState<GuestRequestType>("towels");
+  const [category, setCategory] = useState<CategoryId>("housekeeping");
+  const [qty, setQty] = useState<Record<string, number>>({});
   const [note, setNote] = useState("");
-  const [urgent, setUrgent] = useState(false);
   const selected = room || defaultRoom || rooms.find((r) => r.occupancy === "OCCUPIED")?.number || "";
   const to = selected ? requestRecipient(s, selected) : undefined;
+  const lines: RequestLine[] = Object.entries(qty)
+    .filter(([, n]) => n > 0)
+    .map(([itemId, n]) => ({ itemId, qty: n }));
+  const earlier = s.requests.filter((q) => q.room === selected && q.status === "completed");
+  const total = priceLines(lines, earlier).reduce((n, l) => n + l.amount, 0);
   const close = () => {
     setRoom("");
-    setType("towels");
+    setCategory("housekeeping");
+    setQty({});
     setNote("");
-    setUrgent(false);
     onOpenChange(false);
   };
   const submit = (event: React.FormEvent) => {
     event.preventDefault();
-    if (type === "other" && !note.trim()) {
-      toast.error("Say what the guest needs", { duration: 2500 });
+    if (!lines.length) {
+      toast.error("Pick at least one item", { duration: 2500 });
       return;
     }
-    hms.createRequest({ room: selected, type, note: note.trim(), urgent }, actorFor(s, "desktop"));
-    toast.success(`Sent to ${to ? to.name : "housekeeping"} · Room ${selected}`, { duration: 3000 });
+    const cats = lines.map((l) => itemById(l.itemId)?.category ?? "housekeeping");
+    const cat: CategoryId = cats.includes("repairs") ? "repairs" : cats.includes("dining") ? "dining" : "housekeeping";
+    const type: GuestRequestType =
+      lines.length === 1 && lines[0]?.itemId === "clean_now" ? "clean_now" : lines.every((l) => l.itemId === "towels") ? "towels" : TYPE_FOR[cat];
+    hms.createRequest({ room: selected, type, note: note.trim(), urgent: false, category: cat, items: lines }, actorFor(s, "desktop"));
+    toast.success(`Sent to ${to ? to.name : "housekeeping"} · Room ${selected}`, { description: itemsText(lines), duration: 3000 });
     close();
   };
+  const items = ITEMS.filter((i) => i.category === category);
   return (
     <Dialog open={open} onOpenChange={(o) => (o ? onOpenChange(true) : close())}>
-      <DialogContent data-platform="desktop" className="hms-dialog">
+      <DialogContent data-platform="desktop" className="hms-dialog hms-dialog-wide">
         <DialogHeader>
           <DialogTitle>Send a request to housekeeping</DialogTitle>
-          <DialogDescription>It goes to the room attendant's phone. You'll see here when they're on it and when it's done.</DialogDescription>
+          <DialogDescription>The same items guests pick on the room QR page. The housekeeper sees the item and how many; paid items go on the room bill when delivered.</DialogDescription>
         </DialogHeader>
         <form className="form-grid form-grid-2" onSubmit={submit}>
           <label>
@@ -86,21 +107,56 @@ export function SendRequestDialog({ open, onOpenChange, defaultRoom }: { open: b
               options={rooms.map((r) => ({ value: r.number, label: r.number, hint: r.guest ? r.guest : r.occupancy === "OCCUPIED" ? "occupied" : undefined }))}
             />
           </label>
-          <label>
-            Request
-            <SelectField value={type} onChange={(v) => setType(v as GuestRequestType)} options={REQUEST_TYPES.map((t) => ({ value: t, label: guestRequestLabel[t] }))} />
-          </label>
+          <p className="muted-line request-to">
+            Goes to <b>{to ? to.name : "housekeeping"}</b>
+            {to ? ` · ${wingLabel(Number(selected[0]))}` : ""}
+          </p>
+          <div className="span-2 segmented segmented-inline" role="radiogroup" aria-label="What kind of request">
+            {DESK_CATEGORIES.map((c) => {
+              const n = lines.filter((l) => itemById(l.itemId)?.category === c).reduce((m, l) => m + l.qty, 0);
+              return (
+                <button type="button" role="radio" aria-checked={category === c} key={c} className={cn(category === c && "segmented-on")} onClick={() => setCategory(c)}>
+                  {categoryById(c).name}
+                  {n ? <span className="fd-tab-count">{n}</span> : null}
+                </button>
+              );
+            })}
+          </div>
+          <ul className="span-2 request-items">
+            {items.map((it) => {
+              const n = qty[it.id] ?? 0;
+              const src = itemImage(it.id);
+              return (
+                <li key={it.id}>
+                  <Card variant="inset" className={cn("request-item", n > 0 && "request-item-on")}>
+                    {src ? <img src={src} alt="" /> : null}
+                    <span className="request-item-text">
+                      <b>{it.name}</b>
+                      <small>{pricingText(it.pricing)}</small>
+                    </span>
+                    <NumberField value={n} min={0} max={it.max} aria-label={`How many: ${it.name}`} onChange={(v) => setQty((q) => ({ ...q, [it.id]: v }))} />
+                  </Card>
+                </li>
+              );
+            })}
+          </ul>
           <label className="span-2">
-            Note {type === "other" ? null : <span className="label-optional">optional</span>}
-            <TextField autoFocus value={note} onChange={(e) => setNote(e.target.value)} placeholder={type === "late_checkout" ? "e.g. Leaves at 14:00" : "e.g. Two extra pillows"} />
+            Note <span className="label-optional">optional</span>
+            <TextField value={note} onChange={(e) => setNote(e.target.value)} placeholder={category === "repairs" ? "e.g. Bathroom light flickers" : "e.g. Firm pillow, please"} />
           </label>
-          <label className="span-2 request-urgent">
-            <Switch checked={urgent} onCheckedChange={setUrgent} /> Guest is waiting for it now
-          </label>
-          <p className="muted-line span-2">Goes to <b>{to ? to.name : "housekeeping"}</b>{to ? ` · ${wingLabel(Number(selected[0]))}` : ""}</p>
+          <p className="span-2 request-summary" aria-live="polite">
+            {lines.length ? (
+              <>
+                <b>{itemsText(lines)}</b>
+                <span>{total ? `QAR ${total} goes on the room bill when delivered` : "Included, nothing on the bill"}</span>
+              </>
+            ) : (
+              <span>Nothing picked yet</span>
+            )}
+          </p>
           <DialogFooter className="span-2">
             <Button type="button" variant="hmsGhost" size="hmsMd" onClick={close}>Cancel</Button>
-            <Button type="submit" variant="hmsPrimary" size="hmsMd" disabled={!selected}>Send request</Button>
+            <Button type="submit" variant="hmsPrimary" size="hmsMd" disabled={!selected || !lines.length}>Send request</Button>
           </DialogFooter>
         </form>
       </DialogContent>
@@ -123,7 +179,7 @@ export function QueueGuestDialog({ open, onOpenChange, defaultRoom }: { open: bo
       return;
     }
     hms.queueGuest(selected, guest.trim(), actorFor(s, "desktop"));
-    toast.success(`${guest.trim()} queued for room ${selected} — attendant alerted`, { duration: 3500 });
+    toast.success(`${guest.trim()} queued for room ${selected} — housekeeper alerted`, { duration: 3500 });
     setGuest("");
     setRoom("");
     onOpenChange(false);
@@ -252,64 +308,51 @@ export function EventLogDialog({ open, onOpenChange, onOpenRoom }: { open: boole
 
 /* ───────────── Reports ───────────── */
 
-export type ReportKey = "status" | "performance" | "compliance" | "ai";
+export type ReportKey = "status" | "performance" | "requests";
 
 export function buildReport(s: HmsState, key: ReportKey): { title: string; columns: string[]; rows: (string | number)[][] } {
   if (key === "status") {
     return {
-      title: "Daily Room Status",
-      columns: ["Room", "Floor", "Type", "Status", "Ready", "Attendant", "Started", "Finished", "Duration (min)", "Inspected by", "AI score"],
-      rows: s.rooms.map((r) => {
-        const ins = lastInspection(r);
-        return [r.number, r.floor, r.type, displayStatus(r, s.settings), isReady(s, r) ? "Yes" : "No", r.attendant ? staffName(s, r.attendant) : "", fmtTime(r.startedAt), fmtTime(r.completedAt), activeMinutes(s, r) ?? "", ins ? staffName(s, ins.by) : "", ins?.score ?? ""];
-      }),
+      title: "Rooms Today",
+      columns: ["Room", "Wing", "Type", "Status", "Ready", "Housekeeper", "Finished", "Clean time (min)"],
+      rows: s.rooms.map((r) => [r.number, wingLabel(r.floor), r.type, displayStatus(r, s.settings), isReady(s, r) ? "Yes" : "No", r.attendant ? staffName(s, r.attendant) : "", fmtTime(r.completedAt), activeMinutes(s, r) ?? ""]),
     };
   }
   if (key === "performance") {
     return {
-      title: "Attendant Performance",
-      columns: ["Attendant", "Assigned", "Done", "Credits", "Avg min", "AI inspections", "Pass rate", "Avg AI score", "Signals"],
+      title: "Housekeepers",
+      columns: ["Housekeeper", "Rooms", "Done", "Avg clean min", "Guest requests delivered"],
       rows: s.staff
         .filter((p) => p.active !== false && p.role === "ATTENDANT")
         .map((p) => {
           const rooms = s.rooms.filter((r) => r.attendant === p.id);
           const done = rooms.filter((r) => r.hk === "CLEAN" || r.hk === "INSPECTED");
-          const ins = rooms.flatMap((r) => r.inspections);
           const avg = done.length ? Math.round(done.reduce((a, r) => a + (activeMinutes(s, r) ?? 0), 0) / done.length) : "";
-          return [p.name, rooms.length, done.length, rooms.reduce((a, r) => a + roomCredits(r), 0).toFixed(1), avg, ins.length, ins.length ? `${Math.round((ins.filter((i) => i.result === "PASSED").length / ins.length) * 100)}%` : "", ins.length ? Math.round(ins.reduce((a, i) => a + i.score, 0) / ins.length) : "", rooms.filter((r) => r.anomalies.length).length];
+          return [p.name, rooms.length, done.length, avg, s.requests.filter((q) => q.assignedTo === p.id && q.status === "completed").length];
         }),
     };
   }
-  if (key === "compliance") {
-    const rows: (string | number)[][] = [];
-    for (const tpl of ["departure", "stayover"] as const) {
-      for (const it of s.templates[tpl]) {
-        const relevant = s.rooms.filter((r) => (tpl === "stayover") === (r.taskType === "STAYOVER") && Object.keys(r.items).length);
-        const done = relevant.filter((r) => r.items[it.id]?.status === "DONE").length;
-        const skipped = relevant.filter((r) => r.items[it.id]?.status === "SKIPPED").length;
-        const photos = relevant.filter((r) => r.items[it.id]?.photo).length;
-        rows.push([tpl, zoneLabel[it.zone as Zone], it.label, it.mandatory ? "Yes" : "No", done, skipped, it.photo ? photos : "n/a"]);
-      }
-    }
-    return { title: "Checklist Compliance", columns: ["Checklist", "Zone", "Item", "Required", "Done", "Skipped", "Photos"], rows };
-  }
   return {
-    title: "AI Inspections",
-    columns: ["Room", "Time", "Inspected by", "Result", "AI score", "Points passed", "Photo by", "Attendant"],
-    rows: s.rooms
-      .flatMap((r) =>
-        r.inspections.map((i) => [
-          r.number,
-          fmtTime(i.at),
-          staffName(s, i.by),
-          i.result === "PASSED" ? "Passed" : "Failed",
-          i.score,
-          `${inspectionPoints.length - i.failed.length}/${inspectionPoints.length}`,
-          i.photoBy ? staffName(s, i.photoBy) : "",
-          r.attendant ? staffName(s, r.attendant) : "",
-        ]),
-      )
-      .sort((a, b) => String(a[1]).localeCompare(String(b[1]))),
+    title: "Guest Requests",
+    columns: ["Request", "Room", "Items", "From", "Sent", "Status", "Brought by", "Minutes to deliver", "On time", "Billed (QAR)"],
+    rows: s.requests
+      .filter((q) => q.status !== "cancelled")
+      .map((q) => {
+        const mins = q.completedAt !== undefined ? q.completedAt - q.requestedAt : "";
+        const billed = s.rooms.find((r) => r.number === q.room)?.extras?.filter((x) => x.requestId === q.id).reduce((n, x) => n + x.amount, 0) ?? 0;
+        return [
+          q.id,
+          q.room,
+          q.items?.length ? itemsText(q.items) : guestRequestLabel[q.type],
+          q.source === "guest" ? "Guest (room QR)" : "Front desk",
+          fmtTime(q.requestedAt),
+          q.status === "completed" ? "Delivered" : q.status === "acknowledged" ? "On the way" : "Sent",
+          q.assignedTo ? staffName(s, q.assignedTo) : "Front desk",
+          mins,
+          mins === "" ? "" : mins <= slaFor(q) ? "Yes" : "No",
+          billed,
+        ];
+      }),
   };
 }
 

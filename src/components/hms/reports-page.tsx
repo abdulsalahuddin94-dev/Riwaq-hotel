@@ -1,8 +1,6 @@
 import { useMemo, useRef, useState } from "react";
 import { Download, Eye, FileSpreadsheet, ImageDown, Printer, Table2 } from "./msym";
 import {
-  Area,
-  AreaChart,
   Bar,
   BarChart,
   CartesianGrid,
@@ -19,7 +17,8 @@ import {
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { SelectField } from "./fields";
-import { wingLabel, fmtTime, property, type Room, type RoomStatus, statusMeta } from "@/lib/demo-data";
+import { wingLabel, fmtTime, guestRequestLabel, property, type Room, type RoomStatus, statusMeta } from "@/lib/demo-data";
+import { extrasTotal, itemById, itemImage, lateBy, slaFor } from "@/lib/guest-services";
 import { activeMinutes, demoNow, displayStatus, type HmsState, stdMinutes, useHms } from "@/lib/hms-store";
 import { cn } from "@/lib/utils";
 import { buildReport, downloadCsv, type ReportKey, ReportPreviewDialog } from "./desktop-dialogs";
@@ -49,28 +48,24 @@ const AXIS = { fontSize: 12, fill: C.muted };
 
 /* ───────────── Data derivation ───────────── */
 
-type Period = 7 | 14 | 30;
-
 function frac(x: number) {
   return x - Math.floor(x);
 }
 
-/** Deterministic demo history: each previous day as it stood at the same time of day, so comparisons with today are like-for-like. */
-function history(days: Period, floor: string, today: { cleaned: number; avgMin: number; pass: number; ready: number }) {
+/** Deterministic demo history for the sparklines: the last 7 days at the same time of day, so comparisons with today are like-for-like. */
+function history(floor: string, today: { cleaned: number; avgMin: number; ready: number }) {
   const share = floor === "all" ? 1 : 0.2;
   const salt = floor === "all" ? 0 : Number(floor) * 13;
   const base = Date.UTC(2026, 8, 23);
-  const out: { day: string; cleaned: number; avgMin: number; pass: number; ready: number }[] = [];
-  for (let i = days - 1; i >= 1; i--) {
+  const out: { day: string; cleaned: number; avgMin: number; ready: number }[] = [];
+  for (let i = 6; i >= 1; i--) {
     const r1 = frac(Math.sin(i * 12.9898 + salt) * 43758.5453);
     const r2 = frac(Math.sin(i * 78.233 + salt) * 12345.6789);
-    const r3 = frac(Math.sin(i * 39.425 + salt) * 24634.6345);
     const weekend = [5, 6].includes(new Date(base - i * 86400000).getUTCDay()) ? 1.12 : 1;
     out.push({
       day: new Date(base - i * 86400000).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" }),
       cleaned: Math.round((44 + r1 * 12) * weekend * share),
       avgMin: Math.round((26 + r2 * 7) * 10) / 10,
-      pass: Math.round((97 + r3 * 3) * 10) / 10,
       ready: Math.round((29 + r1 * 10) * share),
     });
   }
@@ -78,7 +73,36 @@ function history(days: Period, floor: string, today: { cleaned: number; avgMin: 
   return out;
 }
 
-function derive(s: HmsState, floor: string, period: Period) {
+/** Guest requests (room QR page and front desk) for the selected rooms: what was asked, how fast it arrived, what was billed. */
+function guestStats(s: HmsState, numbers: Set<string>, rooms: Room[], now: number) {
+  const reqs = s.requests.filter((q) => numbers.has(q.room) && q.status !== "cancelled" && q.requestedAt >= 0);
+  const done = reqs.filter((q) => q.status === "completed" && q.completedAt !== undefined);
+  const onTime = done.filter((q) => (q.completedAt ?? 0) - q.requestedAt <= slaFor(q)).length;
+  const avgMin = done.length ? Math.round(done.reduce((n, q) => n + ((q.completedAt ?? 0) - q.requestedAt), 0) / done.length) : 0;
+  const byItem = new Map<string, { id: string; label: string; qty: number; requests: number; img: string | undefined }>();
+  for (const q of reqs) {
+    const lines = q.items?.length ? q.items : [{ itemId: q.type, qty: 1 }];
+    for (const l of lines) {
+      const item = itemById(l.itemId);
+      const cur = byItem.get(l.itemId) ?? { id: l.itemId, label: item?.name ?? guestRequestLabel[q.type], qty: 0, requests: 0, img: itemImage(l.itemId) };
+      cur.qty += l.qty;
+      cur.requests += 1;
+      byItem.set(l.itemId, cur);
+    }
+  }
+  return {
+    total: reqs.length,
+    open: reqs.filter((q) => q.status !== "completed").length,
+    late: reqs.filter((q) => lateBy(q, now) > 0).length,
+    done: done.length,
+    onTimePct: done.length ? Math.round((onTime / done.length) * 100) : 0,
+    avgMin,
+    billed: rooms.reduce((n, r) => n + extrasTotal(r.extras), 0),
+    items: [...byItem.values()].sort((a, b) => b.qty - a.qty),
+  };
+}
+
+function derive(s: HmsState, floor: string) {
   const rooms = floor === "all" ? s.rooms : s.rooms.filter((r) => String(r.floor) === floor);
   const numbers = new Set(rooms.map((r) => r.number));
   const now = demoNow(s);
@@ -109,7 +133,7 @@ function derive(s: HmsState, floor: string, period: Period) {
     return { hour: `${String(h).padStart(2, "0")}:00`, count };
   });
 
-  const attendants = s.staff
+  const housekeepers = s.staff
     .filter((p) => p.active !== false && p.role === "ATTENDANT")
     .map((p) => {
       const mine = completed.filter((r) => r.attendant === p.id);
@@ -119,46 +143,14 @@ function derive(s: HmsState, floor: string, period: Period) {
     })
     .filter((a) => a.rooms > 0)
     .sort((a, b) => b.avg - a.avg);
-  const stdAvg = attendants.length ? Math.round(attendants.reduce((a, x) => a + x.std, 0) / attendants.length) : 30;
-
-  const inspections = rooms.flatMap((r) => r.inspections);
-  const passToday = inspections.length ? Math.round((inspections.filter((i) => i.result === "PASSED").length / inspections.length) * 1000) / 10 : 0;
-
-  const itemStats = new Map<string, { label: string; skipped: number; applicable: number }>();
-  for (const r of completed) {
-    const tpl = s.templates[r.taskType === "STAYOVER" ? "stayover" : "departure"];
-    for (const it of tpl) {
-      const cur = itemStats.get(it.id) ?? { label: it.label, skipped: 0, applicable: 0 };
-      cur.applicable += 1;
-      if (r.items[it.id]?.status === "SKIPPED") cur.skipped += 1;
-      itemStats.set(it.id, cur);
-    }
-  }
-  const skipped = Array.from(itemStats.values())
-    .filter((x) => x.skipped > 0)
-    .map((x) => ({ label: x.label, skipped: x.skipped, pct: Math.round((x.skipped / x.applicable) * 100) }))
-    .sort((a, b) => b.pct - a.pct)
-    .slice(0, 6);
-  const totalItems = completed.reduce((a, r) => a + Object.keys(r.items).length, 0);
-  const doneItems = completed.reduce((a, r) => a + Object.values(r.items).filter((x) => x.status === "DONE").length, 0);
-  const compliance = totalItems ? Math.round((doneItems / totalItems) * 1000) / 10 : 0;
-
-  const aiScores = s.staff
-    .filter((p) => p.active !== false && p.role === "ATTENDANT")
-    .map((a) => {
-      const ins = rooms.filter((r) => r.attendant === a.id).flatMap((r) => r.inspections);
-      return { label: a.name, score: ins.length ? Math.round((ins.reduce((sum, i) => sum + i.score, 0) / ins.length) * 10) / 10 : 0, rooms: ins.length };
-    })
-    .filter((x) => x.rooms > 0)
-    .sort((x, y) => y.score - x.score);
-  const aiAvg = inspections.length ? Math.round((inspections.reduce((sum, i) => sum + i.score, 0) / inspections.length) * 10) / 10 : 0;
+  const stdAvg = housekeepers.length ? Math.round(housekeepers.reduce((a, x) => a + x.std, 0) / housekeepers.length) : 30;
 
   const avgToday = completed.length ? Math.round((completed.reduce((a, r) => a + (activeMinutes(s, r) ?? 0), 0) / completed.length) * 10) / 10 : 0;
   const readyNow = statusRows[0]?.count ?? 0;
-  const trend = history(period, floor, { cleaned: completed.length, avgMin: avgToday, pass: passToday, ready: readyNow });
-  const signals = rooms.filter((r) => r.anomalies.length).length;
+  const trend = history(floor, { cleaned: completed.length, avgMin: avgToday, ready: readyNow });
+  const guest = guestStats(s, numbers, rooms, now);
 
-  return { rooms, statusRows, hourly, attendants, stdAvg, passToday, skipped, compliance, aiScores, aiAvg, avgToday, readyNow, trend, signals, completed, inspections, now };
+  return { rooms, statusRows, hourly, housekeepers, stdAvg, avgToday, readyNow, trend, completed, guest, now };
 }
 
 /* ───────────── Export helpers ───────────── */
@@ -305,7 +297,7 @@ function StatTile({ label, value, delta, goodWhenUp, trend, k }: { label: string
       {delta !== undefined ? (
         <span className={cn("stat-delta", good === true && "good", good === false && "bad")}>
           {delta > 0 ? "▲" : delta < 0 ? "▼" : "•"} {Math.abs(delta)}
-          {k === "pass" ? " pts" : k === "avgMin" ? " min" : ""} vs same time yesterday
+          {k === "avgMin" ? " min" : ""} vs same time yesterday
         </span>
       ) : null}
       <Spark data={trend} k={k} />
@@ -315,30 +307,29 @@ function StatTile({ label, value, delta, goodWhenUp, trend, k }: { label: string
 
 /* ───────────── Page ───────────── */
 
+/**
+ * Simplified on purpose (owner, 2026-12-01): four numbers and four charts a manager reads in a minute.
+ * Dropped: the AI pass-rate trend (the AI check passes on the happy path, so it was flat), rooms cleaned
+ * over N days, the most-skipped checklist items, AI score by housekeeper and the period switch.
+ * Added: guest requests from the room QR page and the front desk.
+ */
 export function ReportsContent() {
   const s = useHms();
-  const [period, setPeriod] = useState<Period>(14);
   const [floor, setFloor] = useState("all");
   const [preview, setPreview] = useState<ReportKey | null>(null);
-  const d = useMemo(() => derive(s, floor, period), [s, floor, period]);
+  const d = useMemo(() => derive(s, floor), [s, floor]);
   const y = d.trend[d.trend.length - 2];
-  const delta = (k: "cleaned" | "avgMin" | "pass" | "ready", cur: number) => (y ? Math.round((cur - (y[k] as number)) * 10) / 10 : undefined);
-  const scope = floor === "all" ? "all floors" : `floor ${floor}`;
-  const slowest = d.attendants[0];
-  const fastest = d.attendants[d.attendants.length - 1];
+  const delta = (k: "cleaned" | "avgMin" | "ready", cur: number) => (y ? Math.round((cur - (y[k] as number)) * 10) / 10 : undefined);
+  const scope = floor === "all" ? "all wings" : wingLabel(Number(floor));
+  const slowest = d.housekeepers[0];
+  const fastest = d.housekeepers[d.housekeepers.length - 1];
   const peak = d.hourly.reduce((m, h) => (h.count > m.count ? h : m), d.hourly[0] ?? { hour: "—", count: 0 });
-  const bestDay = d.trend.reduce((m, t) => (t.pass > m.pass ? t : m), d.trend[0] ?? { day: "—", pass: 0 });
+  const g = d.guest;
+  const topItem = g.items[0];
 
   return (
     <div className="reports-v2">
       <div className="report-filters" role="group" aria-label="Report filters">
-        <div className="segmented segmented-inline" role="radiogroup" aria-label="Period">
-          {([7, 14, 30] as Period[]).map((p) => (
-            <button type="button" role="radio" aria-checked={period === p} key={p} className={cn(period === p && "segmented-on")} onClick={() => setPeriod(p)}>
-              {p} days
-            </button>
-          ))}
-        </div>
         <SelectField
           className="report-select-field"
           aria-label="Wing"
@@ -346,23 +337,24 @@ export function ReportsContent() {
           onChange={setFloor}
           options={[{ value: "all", label: "All wings" }, ...[1, 2, 3, 4, 5].map((f) => ({ value: String(f), label: wingLabel(f) }))]}
         />
-        <span className="report-note">Today is live · earlier days compared at the same time of day ({fmtTime(d.now)})</span>
+        <span className="report-note">Live, as of {fmtTime(d.now)} · compared with yesterday at the same time</span>
         <Button variant="hmsGhost" size="hmsMd" className="ms-auto" onClick={() => window.print()}>
           <Printer aria-hidden="true" /> Print / PDF
         </Button>
       </div>
 
-      <Card asChild padding="none"><section className="stat-row" aria-label="Key figures">
+      <Card asChild padding="none"><section className="stat-row stat-row-4" aria-label="Key figures">
         <StatTile label="Ready for check-in" value={`${d.readyNow}`} delta={delta("ready", d.readyNow)} goodWhenUp trend={d.trend} k="ready" />
         <StatTile label="Rooms cleaned today" value={`${d.completed.length}`} delta={delta("cleaned", d.completed.length)} goodWhenUp trend={d.trend} k="cleaned" />
         <StatTile label="Avg. clean time" value={`${d.avgToday} min`} delta={delta("avgMin", d.avgToday)} goodWhenUp={false} trend={d.trend} k="avgMin" />
-        <StatTile label="AI inspection pass rate" value={`${d.passToday}%`} delta={delta("pass", d.passToday)} goodWhenUp trend={d.trend} k="pass" />
         <article className="stat-tile stat-tile-plain">
-          <span className="stat-label">Checklist items done</span>
-          <strong className="stat-value">{d.compliance}%</strong>
-          <span className="stat-delta">{d.signals} accountability signal{d.signals === 1 ? "" : "s"} on {scope}</span>
-          <div className="meter" role="img" aria-label={`${d.compliance}% of checklist items done`}>
-            <i style={{ inlineSize: `${d.compliance}%` }} />
+          <span className="stat-label">Guest requests on time</span>
+          <strong className="stat-value">{g.done ? `${g.onTimePct}%` : "—"}</strong>
+          <span className="stat-delta">
+            {g.total} today · {g.open} open{g.late ? ` · ${g.late} late` : ""}
+          </span>
+          <div className="meter" role="img" aria-label={`${g.onTimePct}% of delivered requests on time`}>
+            <i style={{ inlineSize: `${g.onTimePct}%` }} />
           </div>
         </article>
       </section></Card>
@@ -371,7 +363,7 @@ export function ReportsContent() {
         <ChartCard
           className="span-5"
           title="Room status now"
-          insight={`${d.statusRows[0]?.count ?? 0} of ${d.rooms.length} rooms on ${scope} are ready · ${d.statusRows[3]?.count ?? 0} still dirty`}
+          insight={`${d.statusRows[0]?.count ?? 0} of ${d.rooms.length} rooms in ${scope} are ready · ${d.statusRows[3]?.count ?? 0} still dirty`}
           table={{ columns: ["Status", "Rooms", "Share"], rows: d.statusRows.map((r) => [r.label, r.count, `${r.pct}%`]) }}
         >
           <ul className="status-bars">
@@ -403,7 +395,7 @@ export function ReportsContent() {
         <ChartCard
           className="span-7"
           title="Rooms cleaned per hour"
-          insight={peak && peak.count ? `Peak at ${peak.hour} with ${peak.count} rooms marked clean` : "No rooms marked clean yet today"}
+          insight={peak && peak.count ? `Busiest at ${peak.hour} with ${peak.count} rooms` : "No rooms marked clean yet today"}
           table={{ columns: ["Hour", "Rooms cleaned"], rows: d.hourly.map((h) => [h.hour, h.count]) }}
           empty={!d.hourly.some((h) => h.count)}
         >
@@ -423,113 +415,72 @@ export function ReportsContent() {
 
         <ChartCard
           className="span-6"
-          title="Average clean time by attendant"
-          insight={slowest && fastest ? `${fastest.name} is fastest (${fastest.avg} min) · ${slowest.name} slowest (${slowest.avg} min) · standard ≈ ${d.stdAvg} min` : "No completed rooms yet"}
-          table={{ columns: ["Attendant", "Rooms done", "Avg min", "Standard min"], rows: d.attendants.map((a) => [a.full, a.rooms, a.avg, a.std]) }}
-          empty={!d.attendants.length}
+          title="Clean time by housekeeper"
+          insight={slowest && fastest ? `${fastest.name} fastest (${fastest.avg} min) · ${slowest.name} slowest (${slowest.avg} min) · standard ${d.stdAvg} min` : "No completed rooms yet"}
+          table={{ columns: ["Housekeeper", "Rooms done", "Avg min", "Standard min"], rows: d.housekeepers.map((a) => [a.full, a.rooms, a.avg, a.std]) }}
+          empty={!d.housekeepers.length}
         >
-          <ResponsiveContainer width="100%" height={Math.max(200, d.attendants.length * 34 + 30)}>
-            <BarChart data={d.attendants} layout="vertical" margin={{ top: 8, right: 44, bottom: 0, left: 4 }}>
+          <ResponsiveContainer width="100%" height={Math.max(200, d.housekeepers.length * 34 + 30)}>
+            <BarChart data={d.housekeepers} layout="vertical" margin={{ top: 8, right: 44, bottom: 0, left: 4 }}>
               <CartesianGrid horizontal={false} stroke={C.grid} />
               <XAxis type="number" tick={AXIS} axisLine={false} tickLine={false} unit="m" />
               <YAxis type="category" dataKey="name" tick={{ ...AXIS, fill: C.ink }} axisLine={false} tickLine={false} width={64} />
               <Tooltip cursor={{ fill: C.dataSoft }} content={<ChartTip name="Avg clean time" unit=" min" />} />
               <ReferenceLine x={d.stdAvg} stroke={C.target} strokeWidth={1.5} label={{ value: `Std ${d.stdAvg}m`, position: "top", fill: C.target, fontSize: 11 }} />
-              <Bar isAnimationActive={false} dataKey="avg" radius={[0, 4, 4, 0]} maxBarSize={20}>
-                {d.attendants.map((a) => <Cell key={a.name} fill={a.avg < a.std * 0.6 ? STATUS_HEX["Dirty"] : C.data} />)}
+              <Bar isAnimationActive={false} dataKey="avg" fill={C.data} radius={[0, 4, 4, 0]} maxBarSize={20}>
                 <LabelList dataKey="avg" position="right" fill={C.ink} fontSize={11} formatter={(v: number) => `${v}m`} />
               </Bar>
             </BarChart>
           </ResponsiveContainer>
-          <p className="chart-foot"><i style={{ background: "#f08228" }} /> Orange = far below standard (possible rushed work)</p>
         </ChartCard>
 
         <ChartCard
           className="span-6"
-          title="AI inspection pass rate"
-          insight={`Today ${d.passToday}% on the first photo · target ${s.settings.passScore}% · best day ${bestDay?.day} at ${bestDay?.pass}%`}
-          table={{ columns: ["Day", "Pass rate %"], rows: d.trend.map((t) => [t.day, t.pass]) }}
+          title="What guests asked for today"
+          insight={
+            topItem
+              ? `${topItem.label} most asked (${topItem.qty}) · ${g.avgMin ? `delivered in ${g.avgMin} min on average` : "none delivered yet"} · QAR ${g.billed} on room bills`
+              : "No guest requests yet today"
+          }
+          table={{ columns: ["Item", "How many", "Requests"], rows: g.items.map((x) => [x.label, x.qty, x.requests]) }}
+          empty={!g.items.length}
         >
-          <ResponsiveContainer width="100%" height={240}>
-            <LineChart data={d.trend} margin={{ top: 16, right: 16, bottom: 0, left: -12 }}>
-              <CartesianGrid vertical={false} stroke={C.grid} />
-              <XAxis dataKey="day" tick={AXIS} axisLine={false} tickLine={false} interval="preserveStartEnd" minTickGap={24} />
-              <YAxis domain={[85, 100]} ticks={[85, 90, 95, 100]} tick={AXIS} axisLine={false} tickLine={false} unit="%" />
-              <Tooltip cursor={{ stroke: C.muted, strokeWidth: 1 }} content={<ChartTip name="Pass rate" unit="%" />} />
-              <ReferenceLine y={s.settings.passScore} stroke={C.target} strokeWidth={1.5} label={{ value: `Target ${s.settings.passScore}%`, position: "insideBottomRight", fill: C.target, fontSize: 11 }} />
-              <Line isAnimationActive={false} type="monotone" dataKey="pass" stroke={C.data} strokeWidth={2} dot={false} activeDot={{ r: 5, stroke: "#fff", strokeWidth: 2 }} />
-            </LineChart>
-          </ResponsiveContainer>
-        </ChartCard>
-
-        <ChartCard
-          className="span-6"
-          title={`Rooms cleaned by ${fmtTime(d.now)} · last ${period} days`}
-          insight={`Today ${d.completed.length} so far · ${period}-day average ${Math.round(d.trend.slice(0, -1).reduce((a, t) => a + t.cleaned, 0) / Math.max(1, d.trend.length - 1))}`}
-          table={{ columns: ["Day", "Rooms cleaned", "Avg clean min"], rows: d.trend.map((t) => [t.day, t.cleaned, t.avgMin]) }}
-        >
-          <ResponsiveContainer width="100%" height={220}>
-            <AreaChart data={d.trend} margin={{ top: 12, right: 16, bottom: 0, left: -12 }}>
-              <CartesianGrid vertical={false} stroke={C.grid} />
-              <XAxis dataKey="day" tick={AXIS} axisLine={false} tickLine={false} interval="preserveStartEnd" minTickGap={24} />
-              <YAxis allowDecimals={false} tick={AXIS} axisLine={false} tickLine={false} />
-              <Tooltip cursor={{ stroke: C.muted, strokeWidth: 1 }} content={<ChartTip name="Rooms cleaned" />} />
-              <Area isAnimationActive={false} type="monotone" dataKey="cleaned" stroke={C.data} strokeWidth={2} fill={C.data} fillOpacity={0.1} activeDot={{ r: 5, stroke: "#fff", strokeWidth: 2 }} />
-            </AreaChart>
-          </ResponsiveContainer>
-        </ChartCard>
-
-        <ChartCard
-          className="span-6"
-          title="Most skipped checklist items"
-          insight={d.skipped[0] ? `"${d.skipped[0].label}" skipped in ${d.skipped[0].pct}% of cleaned rooms` : "No items skipped today"}
-          table={{ columns: ["Item", "Times skipped", "% of rooms"], rows: d.skipped.map((x) => [x.label, x.skipped, `${x.pct}%`]) }}
-          empty={!d.skipped.length}
-        >
-          <ResponsiveContainer width="100%" height={Math.max(160, d.skipped.length * 36 + 20)}>
-            <BarChart data={d.skipped} layout="vertical" margin={{ top: 4, right: 40, bottom: 0, left: 4 }}>
-              <XAxis type="number" hide domain={[0, "dataMax"]} />
-              <YAxis type="category" dataKey="label" tick={{ ...AXIS, fill: C.ink }} axisLine={false} tickLine={false} width={190} />
-              <Tooltip cursor={{ fill: C.dataSoft }} content={<ChartTip name="Skipped" unit="%" />} />
-              <Bar isAnimationActive={false} dataKey="pct" fill={C.data} radius={[0, 4, 4, 0]} maxBarSize={18}>
-                <LabelList dataKey="pct" position="right" fill={C.ink} fontSize={11} formatter={(v: number) => `${v}%`} />
+          <ul className="guest-ask-list">
+            {g.items.slice(0, 6).map((x) => {
+              const max = Math.max(...g.items.map((i) => i.qty), 1);
+              return (
+                <li key={x.id}>
+                  {x.img ? <img src={x.img} alt="" /> : <span className="guest-ask-noimg" />}
+                  <span className="sb-label">{x.label}</span>
+                  <span className="sb-track"><i style={{ inlineSize: `${(x.qty / max) * 100}%`, background: C.data }} /></span>
+                  <span className="sb-value">{x.qty}</span>
+                </li>
+              );
+            })}
+          </ul>
+          <div className="sr-only" aria-hidden="true">
+            <BarChart width={420} height={240} data={g.items.slice(0, 6)} layout="vertical" margin={{ left: 20, right: 40 }}>
+              <XAxis type="number" hide />
+              <YAxis type="category" dataKey="label" tick={AXIS} axisLine={false} tickLine={false} width={140} />
+              <Bar dataKey="qty" fill={C.data} radius={[0, 4, 4, 0]} maxBarSize={20} isAnimationActive={false}>
+                <LabelList dataKey="qty" position="right" fill={C.ink} fontSize={12} />
               </Bar>
             </BarChart>
-          </ResponsiveContainer>
+          </div>
         </ChartCard>
 
-        <ChartCard
-          className="span-6"
-          title="AI inspection score by attendant"
-          insight={d.aiScores[0] ? `Average ${d.aiAvg}/100 across ${d.inspections.length} rooms · highest ${d.aiScores[0].label} at ${d.aiScores[0].score}` : "No AI inspections yet today"}
-          table={{ columns: ["Attendant", "Avg AI score", "Rooms inspected"], rows: d.aiScores.map((x) => [x.label, x.score, x.rooms]) }}
-          empty={!d.aiScores.length}
-        >
-          <ResponsiveContainer width="100%" height={Math.max(160, d.aiScores.length * 36 + 20)}>
-            <BarChart data={d.aiScores} layout="vertical" margin={{ top: 4, right: 40, bottom: 0, left: 4 }}>
-              <XAxis type="number" hide domain={[80, 100]} />
-              <YAxis type="category" dataKey="label" tick={{ ...AXIS, fill: C.ink }} axisLine={false} tickLine={false} width={150} />
-              <Tooltip cursor={{ fill: C.dataSoft }} content={<ChartTip name="Avg AI score" />} />
-              <Bar isAnimationActive={false} dataKey="score" fill={C.data} radius={[0, 4, 4, 0]} maxBarSize={18}>
-                <LabelList dataKey="score" position="right" fill={C.ink} fontSize={11} />
-              </Bar>
-            </BarChart>
-          </ResponsiveContainer>
-        </ChartCard>
-
-        <Card asChild><section className="chart-card span-6 export-card" aria-label="Detailed exports">
+        <Card asChild><section className="chart-card span-12 export-card" aria-label="Download the data">
           <header className="chart-card-head">
             <div>
-              <h2>Detailed exports</h2>
-              <p>Full row-level data behind the charts — every room, person, item, and inspection.</p>
+              <h2>Download the data</h2>
+              <p>Every row behind these charts, as a spreadsheet.</p>
             </div>
           </header>
-          <ul className="export-list">
+          <ul className="export-list export-list-row">
             {([
-              ["status", "Daily Room Status", "Lifecycle, readiness, attendant, AI score, duration"],
-              ["performance", "Attendant Performance", "Credits, average time, AI score, signals"],
-              ["compliance", "Checklist Compliance", "Every item: done, skipped, photo evidence"],
-              ["ai", "AI Inspections", "Every room's AI score, points passed and who took the photo"],
+              ["status", "Rooms today", "Status, housekeeper, clean time"],
+              ["performance", "Housekeepers", "Rooms, average time, guest requests"],
+              ["requests", "Guest requests", "Items, who brought them, on time, billed"],
             ] as [ReportKey, string, string][]).map(([key, title, copy]) => (
               <li key={key}>
                 <div>

@@ -56,7 +56,7 @@ export type HmsState = SeedState & {
 };
 
 const STORAGE_KEY = "riwaq-demo-state-v1";
-const VERSION = 13;
+const VERSION = 14;
 
 function freshState(seededAt = 0): HmsState {
   const seed = buildSeed();
@@ -422,10 +422,6 @@ function isOverride(draft: HmsState, r: Room, actor: string) {
 
 function initialsOf(name: string) {
   return name.trim().split(/\s+/).map((w) => w[0] ?? "").join("").slice(0, 2).toUpperCase();
-}
-
-function newPin() {
-  return String(1000 + Math.floor(Math.random() * 9000));
 }
 
 /** Marks a room clean and runs the AI photo inspection on it (the happy path: it always passes). Used by the
@@ -1046,14 +1042,14 @@ export const hms = {
   },
 
   /** Reception sends a request to housekeeping: the room's own attendant, or the first active attendant on shift. */
-  createRequest(input: { room: string; type: GuestRequest["type"]; note: string; urgent: boolean }, actor: string) {
+  createRequest(input: { room: string; type: GuestRequest["type"]; note: string; urgent: boolean; category?: GuestRequest["category"]; items?: GuestRequest["items"] }, actor: string) {
     let id = "";
     set((d) => {
       const n = 105 + d.requests.length;
       id = `GR-${n}`;
       const to = requestRecipient(d, input.room);
       d.requests.unshift({ id, ...input, requestedAt: demoNow(d), requestedBy: actor, status: "pending", assignedTo: to?.id ?? null });
-      log(d, actor, input.room, "REQUEST_SENT", `${guestRequestLabel[input.type]} requested${input.note ? ` · ${input.note}` : ""}${to ? ` · sent to ${to.name}` : ""}`);
+      log(d, actor, input.room, "REQUEST_SENT", `${input.items?.length ? itemsText(input.items) : guestRequestLabel[input.type]} requested${input.note ? ` · ${input.note}` : ""}${to ? ` · sent to ${to.name}` : ""}`);
     });
     return id;
   },
@@ -1074,13 +1070,14 @@ export const hms = {
     });
   },
 
-  /** Creates a team member. Staff-app roles get a 4-digit PIN; dashboard roles get a temporary password. Both are returned once, never shown again. */
-  addStaff(input: Omit<Staff, "id" | "initials" | "pin" | "active" | "createdAt">, actor: string) {
+  /** Creates a team member. Staff-app roles get the simple 4-digit starting PIN the manager typed (e.g. 0000) and choose
+   * their own PIN the first time they sign in on the staff app; dashboard roles get a temporary password. */
+  addStaff(input: Omit<Staff, "id" | "initials" | "pin" | "pinTemp" | "active" | "createdAt">, actor: string, startPin = "0000") {
     const id = `u${Date.now().toString(36)}`;
     const phoneRole = signsInOnPhone(input.role);
-    const secret = phoneRole ? newPin() : `MD-${Math.random().toString(36).slice(2, 8).toUpperCase()}`;
+    const secret = phoneRole ? startPin : `MD-${Math.random().toString(36).slice(2, 8).toUpperCase()}`;
     set((d) => {
-      d.staff.push({ ...input, id, initials: initialsOf(input.name), pin: phoneRole ? secret : undefined, active: true, createdAt: demoNow(d) });
+      d.staff.push({ ...input, id, initials: initialsOf(input.name), pin: phoneRole ? secret : undefined, pinTemp: phoneRole ? true : undefined, active: true, createdAt: demoNow(d) });
       log(d, actor, undefined, "USER_CREATED", `User created · ${input.name} · ${roleLabel[input.role]}`);
     });
     return { id, secret };
@@ -1097,15 +1094,28 @@ export const hms = {
     });
   },
 
-  resetPin(id: string, actor: string) {
-    const pin = newPin();
+  /** Back to a simple starting PIN; the staff app asks them to choose their own again at the next sign-in. */
+  resetPin(id: string, actor: string, startPin = "0000") {
+    const pin = startPin;
     set((d) => {
       const p = d.staff.find((x) => x.id === id);
       if (!p) return;
       p.pin = pin;
+      p.pinTemp = true;
       log(d, actor, undefined, "USER_PIN_RESET", `PIN reset · ${p.name}`);
     });
     return pin;
+  },
+
+  /** The staff member's own PIN, chosen on the staff app at first sign-in (replaces the starting PIN). */
+  setOwnPin(id: string, pin: string) {
+    set((d) => {
+      const p = d.staff.find((x) => x.id === id);
+      if (!p) return;
+      p.pin = pin;
+      p.pinTemp = undefined;
+      log(d, id, undefined, "USER_PIN_SET", `Own PIN chosen · ${p.name}`);
+    });
   },
 
   /** Deactivating hides the person from sign-in and assignment and returns their unfinished rooms to the pool. */

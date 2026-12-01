@@ -776,7 +776,7 @@ function CheckInDialog({ id, onClose }: { id: string; onClose: () => void }) {
                   size="hmsSm"
                   onClick={() => {
                     hms.queueGuest(room.number, res.guestName, actor);
-                    toast.success(`${res.guestName} is waiting · room ${room.number} goes first on the attendant's list`, { duration: 3500 });
+                    toast.success(`${res.guestName} is waiting · room ${room.number} goes first on the housekeeper's list`, { duration: 3500 });
                     onClose();
                   }}
                 >

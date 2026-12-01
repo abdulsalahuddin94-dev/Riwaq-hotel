@@ -233,8 +233,8 @@ function BoardContent() {
               <div className="filter-group">
                 <span>Wing</span>
                 <SelectField aria-label="Wing" value={floor} onChange={setFloor} options={[{ value: "all", label: "All wings" }, ...[1, 2, 3, 4, 5].map((f) => ({ value: String(f), label: wingLabel(f) }))]} />
-                <span>Attendant</span>
-                <SelectField aria-label="Attendant" value={attendant} onChange={setAttendant} options={[{ value: "all", label: "Everyone" }, ...staff.map((p) => ({ value: p.id, label: p.name }))]} />
+                <span>Housekeeper</span>
+                <SelectField aria-label="Housekeeper" value={attendant} onChange={setAttendant} options={[{ value: "all", label: "Everyone" }, ...staff.map((p) => ({ value: p.id, label: p.name }))]} />
                 <span>Flag</span>
                 <SelectField
                   aria-label="Flag"
@@ -305,7 +305,7 @@ function TeamContent() {
     <>
       <Card asChild><section className="content-panel">
         <div className="section-heading">
-          <div><h2>Attendant progress</h2><p>Click a person for their full day: rooms, durations, skipped items, AI inspection scores.</p></div>
+          <div><h2>Housekeeper progress</h2><p>Click a person for their full day: rooms, durations, skipped items, AI inspection scores.</p></div>
           <Button variant="hmsPrimary" size="hmsLg" onClick={() => void navigate({ to: "/app/assign" })}><Users aria-hidden="true" /> Manage shift</Button>
         </div>
         <Card asChild variant="inset" padding="none"><div className="data-table">
@@ -355,7 +355,7 @@ function TeamContent() {
         </div>
       </section></Card>
       <Card asChild><section className="content-panel">
-        <div className="section-heading"><div><h2>Accountability signals</h2><p>Raised automatically when a room looks too fast or bulk-ticked. Never blocks the attendant; review with them.</p></div></div>
+        <div className="section-heading"><div><h2>Accountability signals</h2><p>Raised automatically when a room looks too fast or bulk-ticked. Never blocks the housekeeper; review with them.</p></div></div>
         {signals.length === 0 ? <EmptyState title="No signals today" /> : (
           <div className="signal-list">
             {signals.map((r) => (
@@ -459,7 +459,7 @@ function AssignContent() {
       </div>
       <AutopilotPanel />
       <div className="assign-guide">
-        <p className="hint-line">Drag a room onto an attendant, or click a room and then “Move here”. Double-click a room for details.</p>
+        <p className="hint-line">Drag a room onto a housekeeper, or click a room and then “Move here”. Double-click a room for details.</p>
         {legend.length ? (
           <ul className="board-legend assign-legend" aria-label="Room colours">
             {legend.map((st) => <li key={st}><StatusChip status={st} /></li>)}
@@ -477,7 +477,7 @@ function AssignContent() {
           </section></Card>
         ) : (
           <Card asChild><section className={cn("content-panel assign-pool-empty", over === "pool" && "drop-over")} {...dropProps(null, "pool")}>
-            <span><CheckCircle2 aria-hidden="true" /> Every active room has an attendant</span>
+            <span><CheckCircle2 aria-hidden="true" /> Every active room has a housekeeper</span>
             {selectedRoom?.attendant ? <Button variant="hmsGhost" size="hmsSm" onClick={() => move(selectedRoom.number, null)}>Unassign {selectedRoom.number}</Button> : <small>Drop a room here to unassign it</small>}
           </section></Card>
         )}

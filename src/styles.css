@@ -2141,3 +2141,45 @@ button.tc-day:focus-visible{outline:2px solid var(--md-sky);outline-offset:-2px}
 .item-thumbs{display:inline-flex;vertical-align:middle;margin-inline-end:var(--space-1)}
 .item-thumbs img{inline-size:24px;block-size:24px;border-radius:var(--radius-pill);background:var(--card);object-fit:contain;box-shadow:0 0 0 1px var(--card-border-color)}
 .item-thumbs img+img{margin-inline-start:calc(var(--space-1) * -1)}
+
+/* Team members as cards (Users page, owner 2026-12-01). Each card is the inset Card; spacing on the 8/16 tokens. */
+.users-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:var(--space-2);margin:0;padding:0;list-style:none}
+.users-grid>li{display:grid}
+.user-card{display:grid;align-content:start;gap:var(--space-2)}
+.user-card-off{opacity:.62}
+.user-card-head{display:flex;align-items:center;gap:var(--space-2);min-width:0}
+.user-card-avatar{width:52px;height:52px;flex:none}
+.user-card-head .users-name b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.user-card-facts{display:grid;gap:var(--space-half);margin:0;padding:0;list-style:none;color:var(--neutral-600);font-size:13px}
+.user-card-facts li{display:flex;align-items:center;gap:var(--space-1)}
+.user-card-facts svg{width:16px;height:16px;flex:none}
+.user-card-contact{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--neutral-500)}
+.user-card-foot{display:flex;align-items:center;justify-content:space-between;gap:var(--space-1);margin-top:auto;padding-top:var(--space-1);border-top:1px solid var(--card-border-color)}
+.users-status-wait{color:var(--warning-700)}
+.users-start-pin{max-width:140px;letter-spacing:.3em;font-variant-numeric:tabular-nums}
+.field-hint{color:var(--neutral-500);font-size:12px;font-weight:400}
+/* Send a request to housekeeping: guest-page items with picture and a -/+ count. */
+.request-to{align-self:end;margin:0 0 var(--space-1)}
+.request-items{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:var(--space-1);margin:0;padding:0;list-style:none}
+.request-items>li{display:grid}
+.request-item{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:var(--space-2);padding-block:var(--space-1)}
+.request-item img{inline-size:48px;block-size:48px;border-radius:var(--radius-pill);background:#fff;object-fit:contain}
+.request-item-text{display:grid;gap:var(--space-half);min-width:0;font-weight:400}
+.request-item-text b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
+.request-item-text small{color:var(--neutral-500);font-size:12px}
+.request-item .ds-stepper{inline-size:124px}
+.request-item-on{--card-border-color:var(--brass-400)}
+.request-summary{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:var(--space-1);margin:0;color:var(--neutral-600);font-size:13px}
+.request-summary b{color:var(--foreground)}
+
+/* Reports, simplified (owner 2026-12-01): four key figures, guest-request picture bars, exports in one row. */
+.stat-row.stat-row-4{grid-template-columns:repeat(4,minmax(0,1fr))}
+@media (max-width:767px){.stat-row.stat-row-4{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.span-12{grid-column:1/-1}
+.guest-ask-list{display:grid;gap:var(--space-1);margin:var(--space-half) 0 0;padding:0;list-style:none}
+.guest-ask-list li{display:grid;grid-template-columns:36px 150px minmax(0,1fr) 40px;align-items:center;gap:var(--space-2)}
+.guest-ask-list img,.guest-ask-noimg{inline-size:36px;block-size:36px;border-radius:var(--radius-pill);background:#fff;object-fit:contain;box-shadow:0 0 0 1px var(--card-border-color)}
+.guest-ask-list .sb-label{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.export-list-row{grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--space-2)}
+.export-list-row li{box-shadow:none!important}
+@media (max-width:1100px){.export-list-row{grid-template-columns:1fr}}
