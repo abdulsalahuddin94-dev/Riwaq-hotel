@@ -3,7 +3,6 @@ import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import {
   BarChart3,
   BriefcaseBusiness,
-  CalendarDays,
   ClipboardList,
   LayoutGrid,
   Check,
@@ -40,7 +39,6 @@ import { AssistantButton, SosBanner, useSmartEngine } from "./smart-panels";
 const navItems = [
   { to: "/app/board", label: "Live Board", icon: LayoutGrid },
   { to: "/app/front-desk", label: "Front Desk", icon: BriefcaseBusiness },
-  { to: "/app/reservations", label: "Reservations", icon: CalendarDays },
   { to: "/app/assign", label: "Assignments", icon: ClipboardList },
   { to: "/app/team", label: "Team Progress", icon: Users },
   { to: "/app/reports", label: "Reports", icon: BarChart3 },
@@ -51,7 +49,7 @@ type NavPath = (typeof navItems)[number]["to"];
 
 const personaNav: Record<"Manager" | "Front Desk", NavPath[]> = {
   Manager: navItems.map((n) => n.to),
-  "Front Desk": ["/app/front-desk", "/app/reservations"],
+  "Front Desk": ["/app/front-desk"],
 };
 
 export const personaHome: Record<"Manager" | "Front Desk", NavPath> = {
@@ -172,7 +170,7 @@ export function DesktopShell({ title, eyebrow, children }: { title: string; eyeb
                   >
                     <span className="sidebar-link-icon"><Icon aria-hidden="true" filled={isActive} /></span>
                     {!collapsed ? <span>{item.label}</span> : null}
-                    {item.to === "/app/reservations" && followUps ? <b className="nav-count" aria-label={`${followUps} to follow up`}>{followUps}</b> : null}
+                    {item.to === "/app/front-desk" && followUps ? <b className="nav-count" aria-label={`${followUps} to follow up`}>{followUps}</b> : null}
                   </Link>
                 );
               })}

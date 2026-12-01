@@ -55,6 +55,7 @@ export const CheckCircle2 = make("check_circle", true);
 export const ChevronDown = make("expand_more");
 export const ChevronUp = make("expand_less");
 export const ChevronLeft = make("chevron_left");
+export const ListView = make("view_agenda");
 export const ChevronRight = make("chevron_right");
 export const Today = make("today");
 export const Circle = make("radio_button_unchecked");

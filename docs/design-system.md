@@ -160,6 +160,7 @@ Every desktop control comes from `src/components/hms/fields.tsx`, which wraps th
 | Pick from a list | `SelectField` | `ui/select` (Radix) | Options can carry a muted hint ("ready now") and a group header ("Suite · upgrade"). Values are strings; use "all"/"none", never "". |
 | Pick one of a few, shown as cards | `ChoiceCards` | Radix RadioGroup | Visible radio dot + text, never colour alone. Room types, upgrade charge. |
 | On / off | `Switch` | `ui/switch` | Label text beside it. |
+| Two views of the same data | `Tabs`/`TabsList`/`TabsTrigger` (`ui/tabs`) with `.ds-tabs` / `.ds-tab` | Radix Tabs | Navy active tab, white track + hairline, icon + label, optional red count (`.ds-tab-count`). Front Desk Calendar \| List. |
 | Date window on a page | `DateNavigator` (Front Desk) | `CalendarGrid` + `ui/popover` | Segmented earlier · Today · later and a range button. |
 
 Select menus and popovers share `.ds-menu` / `.ds-pop`: card surface, `--r-md`/`--r-lg`, `--shadow-lg`. Focus: orange ring `0 0 0 1px var(--primary), 0 0 0 4px rgb(233 144 35 / .2)`. The `ui/select` icons are Material Symbols (`msym.tsx`), like the rest of the dashboard.

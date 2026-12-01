@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { useNavigate } from "@tanstack/react-router";
 import { CalendarDays, CheckCircle2, Clock, Crown, LogIn, Phone, Plus, Search, X } from "./msym";
 import { toast } from "sonner";
 import { SearchField, SelectField, TextField, TimeField } from "./fields";
@@ -34,21 +33,14 @@ import {
 } from "@/lib/hms-store";
 import { cn } from "@/lib/utils";
 import { EmptyState } from "./demo-states";
-import { DesktopShell, useDesktop } from "./desktop-shell";
+import { useDesktop } from "./desktop-shell";
 import { StatusChip } from "./status";
-import { BookingLayer, bookingUi } from "./booking-dialogs";
+import { bookingUi } from "./booking-dialogs";
 
 type Tab = "today" | "followup" | "upcoming" | "closed";
 /** The list shows the coming week; the Front Desk calendar shows everything after. */
 const UPCOMING_END = addDays(DEMO_DATE, 7);
 
-export function ReservationsPage() {
-  return (
-    <DesktopShell title="Reservations" eyebrow="Bookings taken by phone, email or at the desk">
-      <ReservationsContent />
-    </DesktopShell>
-  );
-}
 
 const STATE: Record<
   Reservation["status"],
@@ -61,14 +53,14 @@ const STATE: Record<
   cancelled: { label: "Cancelled", icon: X, className: "req-cancelled" },
 };
 
-function ReservationsContent() {
+/** Front Desk "List" view: bookings by arrival time, with Follow up for guests who haven't arrived. */
+export function BookingsList({ onShowOnCalendar }: { onShowOnCalendar: (id: string) => void }) {
   const s = useHms();
   const { openRoom } = useDesktop();
   const actor = actorFor(s, "desktop");
   const followUps = s.reservations.filter((r) => needsFollowUp(s, r));
   const [tab, setTab] = useState<Tab>(followUps.length ? "followup" : "today");
   const [query, setQuery] = useState("");
-  const navigate = useNavigate();
   const [followId, setFollowId] = useState<string | null>(null);
 
   const q = query.trim().toLowerCase();
@@ -125,12 +117,6 @@ function ReservationsContent() {
           </div>
           <div className="toolbar-actions">
             <SearchField className="users-search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Name, code or phone" aria-label="Search bookings" />
-            <Button variant="hmsSecondary" size="hmsMd" onClick={() => bookingUi.open({ kind: "availability" })}>
-              <CalendarDays aria-hidden="true" /> Check availability
-            </Button>
-            <Button variant="hmsPrimary" size="hmsMd" onClick={() => bookingUi.open({ kind: "new", prefill: { source: "Phone" } })}>
-              <Plus aria-hidden="true" /> New booking
-            </Button>
           </div>
         </div>
         <div className="res-summary" role="radiogroup" aria-label="Show bookings">
@@ -290,10 +276,7 @@ function ReservationsContent() {
                     <Button
                       variant="hmsGhost"
                       size="hmsSm"
-                      onClick={() => {
-                        bookingUi.focus(res.id);
-                        void navigate({ to: "/app/front-desk" });
-                      }}
+                      onClick={() => onShowOnCalendar(res.id)}
                     >
                       <CalendarDays aria-hidden="true" /> Calendar
                     </Button>
@@ -307,7 +290,6 @@ function ReservationsContent() {
           </div>
         )}
       </section>
-      <BookingLayer />
       <FollowUpDialog id={followId} onClose={() => setFollowId(null)} />
     </>
   );

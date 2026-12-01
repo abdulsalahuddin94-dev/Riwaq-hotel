@@ -96,7 +96,8 @@ type NoteItem = {
   detail: string;
   room: string;
   alert?: Escalation;
-  link?: "/app/reservations";
+  /** Opens the Front Desk booking list. */
+  link?: "list";
   /** At-risk arrival the manager can fix (rush the room). */
   fix?: string;
 };
@@ -178,7 +179,7 @@ export function notificationItems(s: HmsState): NoteItem[] {
       title: `Follow up ${res.guestName}`,
       detail: `Expected ${res.arrivalDate === DEMO_DATE ? "" : `${fmtDay(res.arrivalDate)} `}${res.expectedCheckIn} · not arrived${last ? ` · last call: ${followUpLabel[last.outcome].toLowerCase()}` : ""}`,
       room: res.roomId ?? "",
-      link: "/app/reservations",
+      link: "list",
     });
   }
   for (const q of s.requests) {
@@ -284,7 +285,7 @@ export function NotificationBell({ onPhoto = false }: { onPhoto?: boolean }) {
                             size="hmsSm"
                             onClick={() => {
                               setOpen(false);
-                              void navigate({ to: item.link! });
+                              void navigate({ to: "/app/front-desk", search: { view: "list" } });
                             }}
                           >
                             <Phone aria-hidden="true" /> Open booking

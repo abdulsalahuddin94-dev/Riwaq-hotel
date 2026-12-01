@@ -1,18 +1,8 @@
-import { createFileRoute } from "@tanstack/react-router";
-import { ReservationsPage } from "@/components/hms/reservations-page";
+import { createFileRoute, redirect } from "@tanstack/react-router";
+
+/** Reservations merged into Front Desk (2026-12-01): old links open its List view. */
 export const Route = createFileRoute("/app/reservations")({
-  head: () => ({
-    meta: [
-      { title: "Reservations · Marsa Dhahab" },
-      { name: "description", content: "Take bookings and follow up guests who haven't arrived." },
-      { property: "og:title", content: "Reservations · Marsa Dhahab" },
-      {
-        property: "og:description",
-        content: "Take bookings and follow up guests who haven't arrived.",
-      },
-      { property: "og:type", content: "website" },
-      { name: "twitter:card", content: "summary_large_image" },
-    ],
-  }),
-  component: ReservationsPage,
+  beforeLoad: () => {
+    throw redirect({ to: "/app/front-desk", search: { view: "list" }, replace: true });
+  },
 });
