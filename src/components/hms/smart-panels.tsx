@@ -318,13 +318,12 @@ export function ArrivalsPanel({ onOpen }: { onOpen: (n: string) => void }) {
   const pending = rows.filter((x) => x.risk!.risk !== "ready");
   const readyCount = rows.length - pending.length;
   return (
-    <section className="content-panel">
+    <section className="content-panel reception-arrivals">
       <div className="section-heading">
         <div>
           <h2>Arrivals today</h2>
           <p>
-            {readyCount} of {rows.length} rooms already ready. The rest show a ready time predicted
-            from the attendant's live list and pace.
+            {readyCount} rooms ready · {pending.length} being prepared
           </p>
         </div>
       </div>
@@ -333,7 +332,7 @@ export function ArrivalsPanel({ onOpen }: { onOpen: (n: string) => void }) {
           const res = guestProfile(s, room);
           return (
             <li key={room.number}>
-              <button type="button" onClick={() => onOpen(room.number)}>
+              <Button variant="hmsGhost" type="button" onClick={() => onOpen(room.number)}>
                 <div>
                   <strong>
                     {room.vip ? <Crown aria-label="VIP" className="arrival-vip" /> : null}
@@ -345,7 +344,7 @@ export function ArrivalsPanel({ onOpen }: { onOpen: (n: string) => void }) {
                   </span>
                 </div>
                 <PredictionChip s={s} room={room} />
-              </button>
+              </Button>
             </li>
           );
         })}
@@ -364,7 +363,7 @@ export function MinibarChargesPanel({ onOpen }: { onOpen: (n: string) => void })
   );
   const total = rooms.reduce((sum, r) => sum + minibarTotal(r.minibar), 0);
   return (
-    <section className="content-panel">
+    <section className="content-panel reception-minibar">
       <div className="section-heading">
         <div>
           <h2>Minibar charges</h2>
@@ -391,16 +390,18 @@ export function MinibarChargesPanel({ onOpen }: { onOpen: (n: string) => void })
         <ul className="minibar-list">
           {(all ? rooms : rooms.slice(0, 4)).map((r) => (
             <li key={r.number}>
-              <button
+              <Button
+                variant="hmsGhost"
                 type="button"
-                className="link-btn request-room"
+                className="request-room"
+                aria-label={`Open room ${r.number}`}
                 onClick={() => onOpen(r.number)}
               >
                 {r.number}
-              </button>
+              </Button>
               <div>
                 <strong>{minibarText(r.minibar)}</strong>
-                <span>{r.guest ?? "Guest"} · from the minibar trays</span>
+                <span>{r.guest ?? "Guest"}</span>
               </div>
               <b>QAR {minibarTotal(r.minibar)}</b>
               <Button

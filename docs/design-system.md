@@ -1,5 +1,7 @@
 # Design system
 
+Front Desk reception work below the calendar uses a two-column, unframed layout (one column below 1150px), not four narrow floating cards. Section headings share a 76px baseline and divided rows; requests and minibar use fixed room/status/action tracks with wrapping detail text. All room and guest actions use the shared Button. Changes are scoped to `.fd-below` and preserve operational states.
+
 Desktop photography overlays and sign-in backgrounds use `--md-photo-overlay` and `--md-coastal-gradient`, shared with the sidebar. Do not apply legacy purple/brown night veils over the coastal images. Photo files and mobile styling remain independent.
 
 Desktop workspaces have no topbar: account switching lives at the sidebar bottom, opening upward and reducing to an avatar in the collapsed sidebar. Live Board shows its date and simulated Live clock beneath the banner name. Other pages use an unframed content heading. At narrow widths a floating Menu button keeps navigation accessible.

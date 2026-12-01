@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-01 · Clearer Front Desk reception layout · @abdulsalahuddin94-dev
+- **What:** Replaced four cramped reception cards with two-column unframed sections, aligned headers, readable wrapping details, stable action columns and shared Button controls.
+- **Why:** The screenshot showed squeezed request titles, truncated notes and uneven sections.
+- **Decisions:** Presentation only; guest waiting, request status, arrival predictions and minibar posting behavior remain unchanged.
+- **PR:** Not opened from the Lovable session.
+
 What changed, **who** changed it, and **why**. Newest first. Every merge into `main` adds an entry (Claude does this automatically; see `docs/workflow.md`).
 
 Entry format:

@@ -1,5 +1,7 @@
 # Roadmap — Riwaq demo
 
+- [x] Rebalance Front Desk reception sections and verify request, room and minibar actions
+
 - [x] Refine Front Desk calendar visuals and verify navigation, filters and booking details
 
 - [x] Add a low-opacity oriental rosette turning slowly behind the desktop sidebar nav

@@ -518,21 +518,21 @@ export function ReceptionPanels() {
       <div className="fd-below">
           {queued.length ? (
             <section className="content-panel queue-panel">
-              <div className="section-heading"><div><h2>Guests waiting</h2><p>Their room is cleaned first. The bell tells you when it's ready.</p></div></div>
+              <div className="section-heading"><div><h2>Guests waiting</h2><p>{queued.length} guests in the lobby</p></div></div>
               <div className="queue-list">
                 {queued.map((r) => (
-                  <button type="button" key={r.number} onClick={() => openRoom(r.number)}>
+                  <Button variant="hmsGhost" type="button" key={r.number} onClick={() => openRoom(r.number)}>
                     <Zap aria-hidden="true" />
                     <div><strong>{r.queue?.guest}</strong><span>Room {r.number} · waiting {Math.max(0, now - (r.queue?.at ?? now))} min</span></div>
                     <StatusChip status={displayStatus(r, s.settings)} />
-                  </button>
+                  </Button>
                 ))}
               </div>
             </section>
           ) : null}
-          <section className="content-panel">
+          <section className="content-panel reception-requests">
             <div className="section-heading">
-              <div><h2>Requests to housekeeping</h2><p>From you or from the guest's in-room QR page, sent to the room attendant's phone.</p></div>
+              <div><h2>Requests to housekeeping</h2><p>{requests.filter((q) => q.status !== "completed").length} active · {requests.filter((q) => q.status === "completed").length} completed</p></div>
               <Button variant="hmsPrimary" size="hmsMd" onClick={() => setRequestOpen(true)}><Send aria-hidden="true" /> New request</Button>
             </div>
             {requests.length === 0 ? (
@@ -544,9 +544,10 @@ export function ReceptionPanels() {
                   const Icon = meta.icon;
                   return (
                     <li key={q.id}>
-                      <button type="button" className="link-btn request-room" onClick={() => openRoom(q.room)}>{q.room}</button>
+                      <Button variant="hmsGhost" type="button" className="request-room" aria-label={`Open room ${q.room}`} onClick={() => openRoom(q.room)}>{q.room}</Button>
                       <div>
-                        <strong>{guestRequestLabel[q.type]}{q.urgent ? " · guest waiting" : ""}{q.source === "guest" ? <QrSourceTag /> : null}</strong>
+                        <strong>{guestRequestLabel[q.type]}{q.urgent ? " · guest waiting" : ""}</strong>
+                        {q.source === "guest" ? <QrSourceTag /> : null}
                         <span>{q.note ? `${q.note} · ` : ""}{staffName(s, q.assignedTo)} · {fmtTime(q.requestedAt)}</span>
                       </div>
                       <span className={cn("request-state", meta.className)}><Icon aria-hidden="true" /> {meta.label}</span>
