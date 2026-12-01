@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-01 · Softer card shadow · @abdulsalahuddin94-dev
+- **What:** Lowered the one `--card-shadow` token to `0 1px 2px rgb(20 35 63/.03), 0 2px 6px rgb(20 35 63/.03)` (was .04 + 0 4px 12px .06). Every Card changes with it; nothing else touched.
+- **Why:** Abdul: "قلل شوية الشادو، خلي الدرجة دي هي الأستاندارد", pointing at the housekeeping status bar.
+- **Decisions:** Within PD-11 (token value change only). `docs/design-system.md` §5 updated.
+- **PR:** see below
+
 ## 2026-12-01 · Refined booking side drawer · @abdulsalahuddin94-dev
 - **What:** Reorganized the booking drawer into a fixed guest identity header, scrolling stay details/rates/preferences/history, and a fixed action footer. Added guest initials, clear date columns, quiet fact rows, a sky-tinted total, and aligned shared controls.
 - **Why:** The owner requested a more polished drawer; the screenshot showed dense information and randomly wrapping actions.

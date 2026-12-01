@@ -1986,7 +1986,7 @@ button.tc-day:focus-visible{outline:2px solid var(--md-sky);outline-offset:-2px}
   /* Card surface */
   --card-border-width:1px;
   --card-border-color:var(--border);
-  --card-shadow:0 1px 2px rgb(20 35 63 / .04),0 4px 12px rgb(20 35 63 / .06);
+  --card-shadow:0 1px 2px rgb(20 35 63 / .03),0 2px 6px rgb(20 35 63 / .03); /* owner-approved level, 2026-12-01: barely there, the border does the work */
   --card-padding:var(--space-2);
   --card-gap:var(--space-2);
   /* Legacy names, kept so older rules land on the same scale. Do not use in new code. */
