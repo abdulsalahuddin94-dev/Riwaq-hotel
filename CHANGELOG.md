@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-01 · Softer card shadow · @abdulsalahuddin94-dev
+- **What:** Lowered the one `--card-shadow` token to `0 1px 2px rgb(20 35 63/.03), 0 2px 6px rgb(20 35 63/.03)` (was .04 + 0 4px 12px .06). Every Card changes with it; nothing else touched.
+- **Why:** Abdul: "قلل شوية الشادو، خلي الدرجة دي هي الأستاندارد", pointing at the housekeeping status bar.
+- **Decisions:** Within PD-11 (token value change only). `docs/design-system.md` §5 updated.
+- **PR:** #33
+
 ## 2026-12-01 · Single Edit booking action · @abdulsalahuddin94-dev
 - **What:** Combined the booking drawer's Change dates / Extend or shorten and Move or upgrade buttons into one full-width Edit booking button with the shared pencil icon.
 - **Why:** The owner requested one CTA for editing a booking instead of two buttons opening the same form.

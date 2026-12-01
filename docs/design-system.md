@@ -102,7 +102,7 @@ One set of tokens, defined once at the end of `src/styles.css` (§Design tokens)
 | `--radius-control` | 12px | inputs, selects, small tags, icon tiles |
 | `--radius-pill` | 999px | buttons, chips, status pills |
 | `--card-border-width` / `--card-border-color` | 1px / `--border` | the one card border; states change only the colour token (e.g. over-target = `--error-500`) |
-| `--card-shadow` | `0 1px 2px rgb(20 35 63/.04), 0 4px 12px rgb(20 35 63/.06)` | the one card shadow; inset cards have none |
+| `--card-shadow` | `0 1px 2px rgb(20 35 63/.03), 0 2px 6px rgb(20 35 63/.03)` | the one card shadow, kept very soft (owner-approved level); inset cards have none |
 | `--card-padding`, `--card-gap` | `--space-2` | card padding and the gap between cards |
 
 - Legacy names (`--r-sm/md/lg/xl/2xl`, `--lift-1`, `--hairline`) are aliases of the tokens above so old rules land on the same scale. Don't use them in new code.
