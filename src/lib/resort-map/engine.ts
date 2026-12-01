@@ -23,6 +23,7 @@ import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
 import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
 import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
 import { ShaderPass } from "three/examples/jsm/postprocessing/ShaderPass.js";
+import { GTAOPass } from "three/examples/jsm/postprocessing/GTAOPass.js";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 
 export const MODEL_URL = "/models/resort_map.glb";
@@ -128,14 +129,20 @@ function clusters(list: RoomRec[], eps = 20) {
    the model as it is and move it toward photographed daylight. */
 const GRASS = new THREE.Color(0.56, 0.62, 0.42), HEDGE = new THREE.Color(0.46, 0.56, 0.38), LEAVES = new THREE.Color(0.8, 0.84, 0.72);
 function realism(m: THREE.MeshStandardMaterial) {
-  if (!m.color) return;
-  if (m.name === "Grass") { m.color.copy(GRASS); groundGrain(m, 0.5); }
+  // materials are shared by many meshes: adjust each one once (the nudges multiply, so repeats would compound)
+  if (!m.color || m.userData["realism"]) return;
+  m.userData["realism"] = true;
+  if (m.name === "Grass") { m.color.copy(GRASS); groundGrain(m, 1.2); }
   else if (m.name === "Hedge") m.color.copy(HEDGE);
   else if (m.name === "palm_leaves") m.color.multiply(LEAVES);
   else if (m.name === "TreeLeaf" || m.name === "Olive") m.color.setRGB(0.2, 0.27, 0.13); // were near-black blots from above
   else if (/Card$/.test(m.name)) m.color.setScalar(1.2); // foliage cards: lift the dark leaf texture to daylight
   else if (m.name === "Sand") groundGrain(m, 1);
   else if (/^Play/.test(m.name)) m.color.lerp(new THREE.Color(0.5, 0.45, 0.4), 0.35); // playground primaries read as toys
+  // stone, plaster, paving and lawns: deeper relief from their normal maps, and whites a shade under paper-white,
+  // so the texture reads in sunlight instead of a flat white block
+  if (m.normalMap && /Plaster|Limestone|Najdi|Travertine|Asphalt|Grass|Sand|Marble|Wood|Barasti/.test(m.name)) m.normalScale.multiplyScalar(1.8);
+  if (/^(Plaster|Limestone|Najdi|PlasterWarm)$/.test(m.name)) m.color.multiplyScalar(0.88);
   // every tint loses a little saturation; textures keep theirs
   const hsl = { h: 0, s: 0, l: 0 };
   m.color.getHSL(hsl); m.color.setHSL(hsl.h, hsl.s * 0.82, hsl.l);
@@ -160,6 +167,31 @@ float gNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 *
   diffuseColor.rgb *= 1.0 + ${k.toFixed(2)} * ((patches - 0.5) * 0.22 + (fine - 0.5) * 0.12); }`);
   };
   m.customProgramCacheKey = () => "grain" + k;
+}
+/** Animated caustics (the bright light network on a pool floor), in world space, added to the water's colour. */
+function caustics(m: THREE.MeshPhysicalMaterial, time: { value: number }, k: number) {
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms["uTime"] = time;
+    sh.vertexShader = sh.vertexShader
+      .replace("#include <common>", "#include <common>\nvarying vec2 vCaus;")
+      .replace("#include <project_vertex>", "#include <project_vertex>\nvCaus = (modelMatrix * vec4(transformed, 1.0)).xz;");
+    sh.fragmentShader = sh.fragmentShader
+      .replace("#include <common>", `#include <common>
+uniform float uTime; varying vec2 vCaus;
+float causNet(vec2 uv) {
+  vec2 p = mod(uv * 6.2831, 6.2831) - 250.0; vec2 i = p; float c = 1.0;
+  for (int n = 0; n < 4; n++) {
+    float t = uTime * 0.35 * (1.0 - 3.5 / float(n + 1));
+    i = p + vec2(cos(t - i.x) + sin(t + i.y), sin(t - i.y) + cos(t + i.x));
+    c += 1.0 / length(vec2(p.x / (sin(i.x + t) / 0.005), p.y / (cos(i.y + t) / 0.005)));
+  }
+  c = 1.17 - pow(c / 4.0, 1.4);
+  return clamp(pow(abs(c), 8.0), 0.0, 1.0);
+}`)
+      .replace("#include <map_fragment>", `#include <map_fragment>
+diffuseColor.rgb += ${k.toFixed(2)} * causNet(vCaus / 2.4) * vec3(0.8, 1.0, 0.95);`);
+  };
+  m.customProgramCacheKey = () => "caustics" + k;
 }
 /** Last pass, in display space: a touch of contrast, slightly less saturation, a soft vignette. */
 const GradeShader = {
@@ -189,6 +221,10 @@ class ResortMapEngine {
   sun = new THREE.DirectionalLight("#ffe2bd", 3.2);
   waterNormals = waterNormalTexture();
   poolNormals: THREE.Texture;
+  seaDetail: THREE.Texture;
+  /** shared clock for the water shaders */
+  time = { value: 0 };
+  ao: GTAOPass;
   seaMat: THREE.MeshPhysicalMaterial;
   poolMat: THREE.MeshPhysicalMaterial;
   root: THREE.Group | null = null;
@@ -224,7 +260,7 @@ class ResortMapEngine {
     r.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
     // AgX: filmic roll-off without ACES's oversaturated, plastic look
     r.toneMapping = THREE.AgXToneMapping;
-    r.toneMappingExposure = 1.15;
+    r.toneMappingExposure = 1.0; // whites (plaster roofs) keep their texture instead of burning out
     r.shadowMap.enabled = true;
     r.shadowMap.type = THREE.PCFSoftShadowMap;
     r.shadowMap.autoUpdate = false; // static scene: shadow map is rendered on demand
@@ -244,7 +280,7 @@ class ResortMapEngine {
 
     // low golden sun over the sea; re-aimed at the sky's own sun once the HDRI loads
     sun.castShadow = true;
-    sun.shadow.mapSize.set(2048, 2048); // static scene, rendered once per view
+    sun.shadow.mapSize.set(4096, 4096); // static scene, rendered once per view: crisp shadows in close views
     Object.assign(sun.shadow.camera, { left: -175, right: 175, top: 175, bottom: -175, near: 10, far: 900 });
     sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.4; sun.shadow.radius = 4;
     scene.add(sun, sun.target);
@@ -252,11 +288,17 @@ class ResortMapEngine {
     scene.add(new THREE.HemisphereLight("#cfe0ef", "#9a7a58", 0.35)); // sky blue from above, warm sand bounce from below
 
     this.waterNormals.repeat.set(1 / 9, 1 / 9);
-    this.seaMat = new THREE.MeshPhysicalMaterial({ color: "#1b5f70", roughness: 0.05, ior: 1.333, envMapIntensity: 1.3,
-      normalMap: this.waterNormals, normalScale: new THREE.Vector2(0.28, 0.28), clearcoat: 0.7, clearcoatRoughness: 0.06 });
+    // sea: deep teal body, sky reflection through Fresnel, two ripple layers drifting in different directions
+    // (normal map + clearcoat normal map), sun glints from the directional light
+    this.seaDetail = this.waterNormals.clone(); this.seaDetail.repeat.set(1 / 2.6, 1 / 2.6);
+    this.seaMat = new THREE.MeshPhysicalMaterial({ color: "#0e4656", roughness: 0.07, ior: 1.333, envMapIntensity: 1.0, specularIntensity: 1,
+      normalMap: this.waterNormals, normalScale: new THREE.Vector2(0.32, 0.32), clearcoat: 1, clearcoatRoughness: 0.03,
+      clearcoatNormalMap: this.seaDetail, clearcoatNormalScale: new THREE.Vector2(0.22, 0.22) });
     this.poolNormals = this.waterNormals.clone(); this.poolNormals.repeat.set(1 / 3, 1 / 3);
-    this.poolMat = new THREE.MeshPhysicalMaterial({ color: "#3aa8b8", roughness: 0.04, envMapIntensity: 1.1,
-      normalMap: this.poolNormals, normalScale: new THREE.Vector2(0.2, 0.2), clearcoat: 0.8, clearcoatRoughness: 0.05 });
+    this.poolMat = new THREE.MeshPhysicalMaterial({ color: "#2b97a8", roughness: 0.05, envMapIntensity: 0.9,
+      normalMap: this.poolNormals, normalScale: new THREE.Vector2(0.35, 0.35), clearcoat: 1, clearcoatRoughness: 0.03 });
+    caustics(this.poolMat, this.time, 0.32);
+    caustics(this.seaMat, this.time, 0.05); // faint light network in the shallows
     const ocean = new THREE.Mesh(new THREE.PlaneGeometry(4000, 2000), this.seaMat);
     ocean.rotation.x = -Math.PI / 2; ocean.position.set(0, -0.32, -1150);
     const uv = ocean.geometry.attributes["uv"]!.array as Float32Array;
@@ -293,6 +335,13 @@ class ResortMapEngine {
     // multisampled (MSAA) half-float target: the composer otherwise renders without antialiasing (jagged roof edges)
     this.composer = new EffectComposer(r, new THREE.WebGLRenderTarget(800, 600, { type: THREE.HalfFloatType, samples: 4 }));
     this.composer.addPass(new RenderPass(scene, camera));
+    // screen-space ambient occlusion: soft contact shadows under arches, eaves, crenellations and furniture.
+    // Only in close views (wing / room), where it shows; the overview skips its cost.
+    this.ao = new GTAOPass(scene, camera, 800, 600);
+    this.ao.updateGtaoMaterial({ radius: 1.6, distanceExponent: 1.6, thickness: 1.5, scale: 1.2, samples: 12 });
+    this.ao.blendIntensity = 0.85;
+    this.ao.enabled = false;
+    this.composer.addPass(this.ao);
     // no screen-space AO: the baked AO from Blender already shades corners, and GTAO cost the most per frame
     // soft glow only on the brightest highlights (sun glints, lanterns): reads as a real lens
     this.bloom = new UnrealBloomPass(new THREE.Vector2(800, 600), 0.12, 0.5, 0.95);
@@ -704,6 +753,8 @@ class ResortMapEngine {
     const dt = this.clock.getDelta();
     if (this.paused && !this.tween && this.inset === this.insetTo) return;
     this.waterNormals.offset.x += dt * 0.012; this.waterNormals.offset.y += dt * 0.007; this.poolNormals.offset.x -= dt * 0.02;
+    this.seaDetail.offset.x -= dt * 0.02; this.seaDetail.offset.y += dt * 0.013; this.time.value += dt;
+    this.ao.enabled = this.camera.position.distanceTo(this.controls.target) < 260;
     this.stepTween(now); this.stepInset(); this.handleHover();
     this.controls.update();
     this.composer.render();
