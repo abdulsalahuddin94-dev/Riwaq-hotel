@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-01 · Readiness donut below banner actions · @abdulsalahuddin94-dev
+- **What:** Moved the Live Board readiness donut beneath Ask Ai and the notification bell in the right-hand banner column, with the greeting on the left and a narrow-screen stacking layout.
+- **Why:** Owner requested the donut below the two buttons instead of beside them.
+- **Decisions:** Presentation only; readiness calculations, colors, controls and shared Card tokens unchanged.
+- **PR:** — (PR/merge tooling unavailable in this sandbox; saved via the connected repository).
+
 ## 2026-12-01 · Marsa Dhahab's own system · @abdulsalahuddin94-dev
 - **What:** Removed vendor credits from desktop sign-in, sidebar and staff app. Assistant now reads **Ask Ai**, inspection actor **Ai Vision**, assignment actor **Ai Autopilot**. Mobile browser titles, root/sign-in metadata, browser icon and PNG report attribution use Marsa Dhahab only.
 - **Why:** Owner wants the system presented as Marsa Dhahab's own, not a white-label supplier product.

@@ -1,5 +1,7 @@
 # Roadmap — Marsa Dhahab demo
 
+- [x] Move the readiness donut below Ask Ai and notifications in the Live Board banner
+
 - [x] Apply owner-approved Marsa Dhahab-only branding and verify desktop/mobile labels and export attribution
 
 - [x] Show staff portraits in the Housekeeper progress table and the Assign columns
