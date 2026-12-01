@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-01 · Portraits in the team rows · @abdulsalahuddin94-dev
+- **What:** The **Housekeeper progress** table on the Live Board and the **Assign** columns now show each person's portrait instead of the initials badge. Both use the existing design-system `StaffAvatar` (uploaded photo → sample portrait → illustrated SVG if the image fails), so the same face a person has on the Users page, the sidebar and the staff phone sign-in grid now appears in their row. The badge keeps its 32px round size, so row heights and the table grid are unchanged.
+- **Why:** Abdul: "add there photos" — the team member column was the one place in the dashboard that still showed letters instead of the person's picture.
+- **Decisions:** None new. PD-10 kept: no new component, `StaffAvatar` reused. PD-11 kept: only the `.staff-cell .staff-avatar` size rule added, no new radius, border or shadow.
+- **PR:** — (no PR tooling available in this sandbox; merged to main by the owner)
+
 ## 2026-12-01 · Every kind of guest request shows on the dashboard · @abdulsalahuddin94-dev
 - **What:** The demo now has one of every request the guest room page offers, each where it belongs: housekeeping items, in-room dining, a repair (AC), a front-desk ask (taxi) and a **guest emergency**. The emergency is new: request type `emergency`, routed to the manager and security (never housekeeping). It sits on top of both notification bells in red ("Guest emergency · Room N · security on the way") and on top of the Front Desk list, with **Send security** → **Handled**. The Front Desk card is renamed **Guest requests**, since it now holds every kind. `VERSION` 15.
 - **Why:** Abdul: everything a guest can send from the room page should show on the dashboard in some way, for the demo.
