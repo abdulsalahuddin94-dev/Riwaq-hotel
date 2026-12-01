@@ -5,6 +5,11 @@ What changed, **who** changed it, and **why**. Newest first. Every merge into `m
 Entry format:
 
 ```
+## 2026-12-01 · Front Desk calendar soft scheduler look · @abdulsalahuddin94-dev
+- What: wing groups become separate rounded cards, grey rounded day header, 60px rows with room-type tag pills, pastel outlined booking pills with centered names.
+- Why: match the reference scheduler the owner shared.
+- Decisions: presentation only; status still icon + label + colour.
+
 ## YYYY-MM-DD · <short title> · @<github-login>
 - **What:** the change, in plain words (screens/files touched).
 - **Why:** the reason or the request behind it. Link a decision if there is one.

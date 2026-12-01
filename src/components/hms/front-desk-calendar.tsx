@@ -66,7 +66,7 @@ const MAX_DAYS = 14;
 const MIN_DAYS = 7;
 const MIN_DAY_W = 76;
 const ROOM_COL = 220;
-const ROW_H = 48;
+const ROW_H = 60;
 type Focus = "all" | "arrivals" | "departures" | "inhouse" | "free";
 
 /* ───────────────────────── Page ───────────────────────── */
