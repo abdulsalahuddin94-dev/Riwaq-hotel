@@ -181,7 +181,7 @@ One set of tokens, defined once at the end of `src/styles.css` (§Design tokens)
 - **Pace pill** (`.pace-pill` `.pace-ok` / `.pace-behind`): attendant status on the Assignment Board, icon + text, with the bar and card border following it (`.assign-behind`).
 - **Assignment room chip** (`.assign-chip`): status icon + room number + queue/VIP mark; the start border is the status colour, explained by a `StatusChip` legend above the columns.
 - **Morning briefing** (`.briefing-card`): brass-wash card, sun mark, numbered lines typed once per session.
-- **Assistant** (`.assistant-trigger`, `.assistant-*`): "Ask Riwaq AI" pill next to the bell (glass-navy on the photo); right sheet with chat bubbles, row lists, action buttons, suggestion chips.
+- **Assistant** (`.assistant-trigger`, `.assistant-*`): "Ask Marsa AI" pill next to the bell (glass-navy on the photo); right sheet with chat bubbles, row lists, action buttons, suggestion chips.
 
 ## 7·3. Form fields (2026-12-01) · one component per job (PD-10)
 Every desktop control comes from `src/components/hms/fields.tsx`, which wraps the shadcn/Radix primitives in `src/components/ui`. Never use a native `<select>`, date, time, number, checkbox or radio input, and never build a look-alike. Missing a control? Add it here first.

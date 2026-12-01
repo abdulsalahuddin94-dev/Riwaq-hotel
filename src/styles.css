@@ -943,9 +943,6 @@ button.arr-row:focus-visible{outline:2px solid var(--brass-600);outline-offset:1
 .hotel-badge-word{display:grid;justify-items:start;gap:2px;line-height:1}
 .hotel-badge-word strong{font-family:var(--font-brand-ar);font-size:20px;font-weight:700;line-height:1.05}
 .hotel-badge-word span{font-family:var(--font-brand);font-size:11px;font-weight:600;letter-spacing:.22em;text-transform:uppercase;opacity:.85}
-.powered-by{display:flex;justify-content:center;gap:5px;margin:22px 0 0;color:var(--neutral-500);font-size:10.5px;letter-spacing:.08em;text-transform:uppercase}
-.powered-by b{color:var(--brass-700);font-weight:700;letter-spacing:.16em}
-.mobile-app[lang="ar"] .powered-by span{text-transform:none;letter-spacing:0;font-size:12px}
 
 /* Login (kept: job → photo → PIN), dressed up */
 .m-login-hero:after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,oklch(0.15 0.02 46 / .5),transparent 32%,transparent 62%,oklch(0.15 0.02 46 / .35));pointer-events:none}
@@ -1018,7 +1015,6 @@ button.arr-row:focus-visible{outline:2px solid var(--brass-600);outline-offset:1
 .sidebar-brand .sidebar-mark{width:44px;height:44px;flex:0 0 auto;filter:drop-shadow(0 2px 6px oklch(0.1 0.02 46 / .4))}
 .desktop-sidebar-collapsed .sidebar-brand .sidebar-mark{width:40px;height:40px}
 .login-screen .login-mark{width:56px;height:56px}
-.login-foot .powered-by{margin:0;color:inherit;font-size:11px}.login-foot .powered-by b{color:var(--brass-300,#E2C891)}
 
 /* Staff app: photo-led rooms, anchored imagery and clear navigation. */
 [data-platform="mobile"] {

@@ -84,13 +84,13 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { title: "Marsa Dhahab — Hotel Operations" },
       {
         name: "description",
-        content: "Marsa Dhahab hotel operations, powered by Riwaq Systems (رِواق).",
+        content: "Marsa Dhahab hotel operations.",
       },
-      { name: "author", content: "Riwaq Systems" },
+      { name: "author", content: "Marsa Dhahab Hotel" },
       { property: "og:title", content: "Marsa Dhahab — Hotel Operations" },
       {
         property: "og:description",
-        content: "Marsa Dhahab hotel operations, powered by Riwaq Systems (رِواق).",
+        content: "Marsa Dhahab hotel operations.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },

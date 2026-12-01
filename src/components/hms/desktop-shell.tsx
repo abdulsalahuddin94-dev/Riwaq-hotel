@@ -150,7 +150,6 @@ export function DesktopShell({ title, eyebrow, children }: { title: string; eyeb
             {!collapsed ? (
               <div>
                 <strong>{property.name}</strong>
-                <span>Powered by RIWAQ Systems</span>
               </div>
             ) : null}
             {mobileNav ? (

@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-01 · No vendor name on screen: the system is Marsa Dhahab's own · @abdulsalahuddin94-dev
+- **What:** Removed "Powered by RIWAQ SYSTEMS" from the sidebar, desktop sign-in footer, staff app sign-in and My Shift, chart PNG exports and every page description; the `PoweredByRiwaq` component and its styles are gone. Riwaq AI → **Marsa AI** (Ask Marsa AI, briefing, assistant sheet), Riwaq Vision → **Marsa Vision**, Riwaq Autopilot → **Marsa Autopilot**; staff-app tab titles end in "Marsa Dhahab". Same rename in the Marsa staff app (Marsa Vision).
+- **Why:** Abdul: remove RIWAQ Systems everywhere; the system is treated as built specially for Marsa Dhahab and theirs.
+- **Decisions:** Supersedes PD-05 (explained and confirmed by Abdul first); PD-05 rewritten, old text under Superseded, decision log row added. Riwaq stays as the repo, code and docs name.
+- **PR:** #47
+
 ## 2026-12-01 · Every kind of guest request shows on the dashboard · @abdulsalahuddin94-dev
 - **What:** The demo now has one of every request the guest room page offers, each where it belongs: housekeeping items, in-room dining, a repair (AC), a front-desk ask (taxi) and a **guest emergency**. The emergency is new: request type `emergency`, routed to the manager and security (never housekeeping). It sits on top of both notification bells in red ("Guest emergency · Room N · security on the way") and on top of the Front Desk list, with **Send security** → **Handled**. The Front Desk card is renamed **Guest requests**, since it now holds every kind. `VERSION` 15.
 - **Why:** Abdul: everything a guest can send from the room page should show on the dashboard in some way, for the demo.

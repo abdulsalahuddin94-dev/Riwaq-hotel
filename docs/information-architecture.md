@@ -43,7 +43,7 @@ The board shows one **derived** display status (`RoomStatus`): `READY`, `AWAITIN
 |---|---|---|---|
 | Cleaning task (per room) | housekeeping states above | Assignment | `/m/rooms`, board, team |
 | Checklist (zones) | items ticked with who + when | Template per task type | `/m/rooms/:id/checklist` |
-| Inspection | AI photo inspection (`by: "ai"`, Riwaq Vision): score /100, points passed, who took the photo. The happy path always passes | Attendant's room photo | Room drawer, Team Progress, Reports, staff app (Eman's `/housekeeper/inspect/:roomId`) |
+| Inspection | AI photo inspection (`by: "ai"`, Marsa Vision): score /100, points passed, who took the photo. The happy path always passes | Attendant's room photo | Room drawer, Team Progress, Reports, staff app (Eman's `/housekeeper/inspect/:roomId`) |
 | Work order | `OPEN → ACCEPTED → IN_PROGRESS → RESOLVED → VERIFIED` (data kept; no dashboard page since 2026-11-18) | Anyone reports | `/m/work-orders` only; rooms still show OOO/OOS blocks |
 | Incident / heritage report | reported → triaged (never auto-blocks) | Attendant | Room drawer |
 | Escalation | derived from SLAs and anomalies (queue SLA, DND welfare) | System | Notification bell |

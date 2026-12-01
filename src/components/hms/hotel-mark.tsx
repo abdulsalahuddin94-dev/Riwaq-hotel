@@ -1,4 +1,3 @@
-import { useSharedT } from "@/lib/mobile-i18n";
 import { cn } from "@/lib/utils";
 
 import emblem from "@/assets/marsa-dhahab-emblem.png";
@@ -24,12 +23,3 @@ export function HotelBadge({ className, tone = "light" }: { className?: string; 
   );
 }
 
-/** Small product credit: the hotel brand leads, Riwaq stays in the background. */
-export function PoweredByRiwaq({ className }: { className?: string }) {
-  const { t } = useSharedT();
-  return (
-    <p className={cn("powered-by", className)}>
-      <span>{t("Powered by", "مدعوم من")}</span> <b>RIWAQ SYSTEMS</b>
-    </p>
-  );
-}
