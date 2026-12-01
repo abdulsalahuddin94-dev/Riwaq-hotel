@@ -1446,6 +1446,8 @@ button.arr-row:focus-visible{outline:2px solid var(--brass-600);outline-offset:1
 
 /* Staff photos (2026-11-18): uploaded portrait replaces the illustrated avatar wherever StaffAvatar is used */
 img.staff-avatar-photo{display:block;border-radius:50%;object-fit:cover;background:var(--neutral-100)}
+/* Team rows: the person's portrait in the staff cell, same size as the initials badge it replaces */
+.staff-cell .staff-avatar{inline-size:32px;block-size:32px;flex:none;border-radius:50%}
 .users-avatar{width:36px;height:36px;flex:none}
 .avatar-picker{display:flex;align-items:center;gap:16px;padding:12px;border-radius:16px;background:oklch(0.26 0.025 46 / .035)}
 .avatar-picker-img{width:76px;height:76px;flex:none;box-shadow:0 0 0 3px #fff,var(--lift-1)}

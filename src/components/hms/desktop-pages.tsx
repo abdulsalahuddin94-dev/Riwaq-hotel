@@ -56,7 +56,7 @@ import { ResortMapView } from "./resort-map-view";
 import { ReportsContent } from "./reports-page";
 import { NotificationBell } from "./notifications";
 import { StatusChip } from "./status";
-import { photos } from "./illustrations";
+import { StaffAvatar, photos } from "./illustrations";
 import { ArrivalsPanel, AssistantButton, AutopilotPanel, MinibarChargesPanel, MorningBriefing, QrSourceTag } from "./smart-panels";
 import { BEHIND_MIN, liveLine, teamPace } from "@/lib/smart-engine";
 import { Card } from "@/components/ui/card";
@@ -321,7 +321,7 @@ function TeamContent() {
             const credits = rooms.reduce((sum, r) => sum + roomCredits(r), 0);
             return (
               <button type="button" className="table-row team-row" key={person.id} onClick={() => setStaffId(person.id)}>
-                <span className="staff-cell"><i>{person.initials}</i><span className="staff-cell-text"><b>{person.name}</b><small>{s.bands[person.id]?.band ?? "No band"}</small></span></span>
+                <span className="staff-cell"><StaffAvatar staff={person} /><span className="staff-cell-text"><b>{person.name}</b><small>{s.bands[person.id]?.band ?? "No band"}</small></span></span>
                 <span><bdi>{done}/{rooms.length}</bdi><em><i style={{ inlineSize: `${rooms.length ? Math.round((done / rooms.length) * 100) : 0}%` }} /></em></span>
                 <span className={cn("live-line", `live-${live.kind}`)}><i aria-hidden="true" />{live.text}</span>
                 <span className={cn(credits > s.settings.targetCredits && "over-target")}>{credits.toFixed(1)}</span>
@@ -494,7 +494,7 @@ function AssignContent() {
             return (
               <Card asChild key={p.id}><article className={cn("assign-column", behind && "assign-behind", selected && "assign-target", over === p.id && "drop-over")} {...dropProps(p.id, p.id)}>
                 <header>
-                  <div className="staff-cell"><i>{p.initials}</i><b>{p.name}</b></div>
+                  <div className="staff-cell"><StaffAvatar staff={p} /><b>{p.name}</b></div>
                   <span className={cn("pace-pill", behind ? "pace-behind" : "pace-ok")}>
                     {behind ? <><AlertTriangle aria-hidden="true" /> {behindBy} min behind</> : <><CheckCircle2 aria-hidden="true" /> On track</>}
                   </span>

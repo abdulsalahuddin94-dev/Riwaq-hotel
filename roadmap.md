@@ -1,5 +1,7 @@
 # Roadmap — Riwaq demo
 
+- [x] Show staff portraits in the Housekeeper progress table and the Assign columns
+
 - [x] Combine the booking drawer edit actions and verify dates and room editing in the shared form
 
 - [x] Refine the booking side drawer and verify its existing actions and independent scrolling
