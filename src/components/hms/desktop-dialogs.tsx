@@ -46,7 +46,8 @@ import { Card } from "@/components/ui/card";
 /* Reception sends the same items a guest picks on the room QR page (same pictures and prices),
  * so the housekeeper's phone shows one kind of request whoever sent it. Front-desk asks are
  * Reception's own job, so only the three housekeeper categories are offered here. */
-const DESK_CATEGORIES: CategoryId[] = ["housekeeping", "dining", "repairs"];
+// In-room dining is not offered (owner, 2026-12-01).
+const DESK_CATEGORIES: CategoryId[] = ["housekeeping", "repairs"];
 const TYPE_FOR: Record<CategoryId, GuestRequestType> = { housekeeping: "amenities", dining: "dining", repairs: "repair", front_office: "front_desk" };
 
 function pricingText(p: Pricing) {

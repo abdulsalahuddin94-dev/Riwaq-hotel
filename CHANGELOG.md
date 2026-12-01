@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-01 · No in-room dining · @abdulsalahuddin94-dev
+- **What:** In-room dining is no longer offered: "Send a request to housekeeping" shows Housekeeping and Something not working only, the demo's dining requests became housekeeping items, and the QR simulation sends blanket + water and a TV repair instead of food. `VERSION` 16. In the Marsa staff app the guest page drops In-room dining and the housekeeper's centre button is now **Up next** (opens the AI's next room) instead of QR Scan, because the wristband tap already identifies the room.
+- **Why:** Abdul: remove In-room dining from the guest page; with the wristband the QR scan no longer makes sense.
+- **Decisions:** Decision log row added. The dining items stay in the shared catalogue (unused) so old saved requests still show their names.
+- **PR:** #48
+
 ## 2026-12-01 · Readiness donut below banner actions · @abdulsalahuddin94-dev
 - **What:** Moved the Live Board readiness donut beneath Ask Ai and the notification bell in the right-hand banner column, with the greeting on the left and a narrow-screen stacking layout.
 - **Why:** Owner requested the donut below the two buttons instead of beside them.
