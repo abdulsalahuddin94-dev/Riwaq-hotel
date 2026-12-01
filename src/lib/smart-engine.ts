@@ -216,11 +216,11 @@ export function guestProfile(s: HmsState, room: Room) {
 const QR_BASKETS: { type: GuestRequestType; category?: CategoryId; items?: RequestLine[] }[] = [
   { type: "towels", category: "housekeeping", items: [{ itemId: "towels", qty: 2 }, { itemId: "water", qty: 3 }] },
   { type: "clean_now" },
-  { type: "dining", category: "dining", items: [{ itemId: "club", qty: 1 }, { itemId: "juice", qty: 1 }] },
+  { type: "amenities", category: "housekeeping", items: [{ itemId: "blanket", qty: 1 }, { itemId: "water", qty: 2 }] },
   { type: "amenities", category: "housekeeping", items: [{ itemId: "pillow", qty: 1 }, { itemId: "slippers", qty: 2 }] },
   { type: "repair", category: "repairs", items: [{ itemId: "ac", qty: 1 }] },
   { type: "front_desk", category: "front_office", items: [{ itemId: "late_checkout", qty: 1 }] },
-  { type: "dining", category: "dining", items: [{ itemId: "coffee", qty: 1 }, { itemId: "fruit", qty: 1 }] },
+  { type: "repair", category: "repairs", items: [{ itemId: "tv", qty: 1 }] },
   { type: "clean_now" },
   { type: "amenities", category: "housekeeping", items: [{ itemId: "toiletries", qty: 2 }, { itemId: "bathrobe", qty: 1 }] },
   { type: "front_desk", category: "front_office", items: [{ itemId: "taxi", qty: 1 }] },
