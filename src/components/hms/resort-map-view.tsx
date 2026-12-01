@@ -17,7 +17,7 @@ import { StatusChip } from "./status";
 import { liveLine, type LiveLine } from "@/lib/smart-engine";
 import { statusMeta, wingLabel, type Room, type RoomStatus, type Staff } from "@/lib/demo-data";
 import { displayStatus, type HmsState } from "@/lib/hms-store";
-import type { ResortMapEngine } from "@/lib/resort-map/engine";
+import type { OverheadView, ResortMapEngine } from "@/lib/resort-map/engine";
 import { MAP_IMAGE, mapLayout } from "@/lib/resort-map/layout";
 import { cn } from "@/lib/utils";
 
@@ -46,6 +46,7 @@ export function ResortMapView({
   const [wing, setWing] = useState<number | null>(null); // null = flat 2D map of the whole resort
   const [hover, setHover] = useState<number | null>(null);
   const [shown3d, setShown3d] = useState(false); // 3D is drawn and covers the 2D map
+  const [goRoom, setGoRoom] = useState<{ num: string; seq: number } | null>(null); // fly to this room, then open it
   const stOf = useCallback((r: Room) => displayStatus(r, s.settings), [s.settings]);
 
   const byWing = useMemo(() => {
@@ -72,9 +73,26 @@ export function ResortMapView({
       .map((m) => s.rooms.find((r) => r.number === m.line.room)?.floor)
       .filter((f): f is number => f !== undefined),
   );
-  usePreloadResort3D();
+  const ready3d = usePreloadResort3D();
+  const viewRef = useRef<() => OverheadView>(() => ({ x: 0, z: (B.minZ + B.maxZ) / 2, h: WORLD_H }));
+  const [pct, setPct] = useState(0);
+  const waiting = wing !== null && !ready3d; // a wing was picked before the model arrived
+  useEffect(() => {
+    if (!waiting) return;
+    loadEngine().catch(() => undefined);
+    const iv = setInterval(() => setPct(engineObj?.loaded ?? 0), 200);
+    return () => clearInterval(iv);
+  }, [waiting]);
 
-  const back = () => { setWing(null); setShown3d(false); };
+  const back = () => { setWing(null); setGoRoom(null); if (!ready3d) setShown3d(false); };
+  /** Picking a room anywhere on the map: open its wing in 3D, fly to the front of the room, then open the drawer.
+   *  If the 3D model isn't ready yet, open the drawer straight away. */
+  const pickRoom = useCallback((num: string) => {
+    const room = s.rooms.find((r) => r.number === num);
+    if (!room || !engineReady) { onOpen(num); return; }
+    setWing(room.floor);
+    setGoRoom({ num, seq: Date.now() });
+  }, [s.rooms, onOpen]);
 
   return (
     <div className="resort-map" onKeyDown={(e) => { if (e.key === "Escape" && wing !== null) { e.stopPropagation(); back(); } }}>
@@ -88,24 +106,32 @@ export function ResortMapView({
           sosWings={sosWings}
           hover={hover}
           setHover={setHover}
-          onWing={setWing}
-          onOpen={onOpen}
-          hidden={wing !== null && shown3d}
+          onWing={(n) => { setGoRoom(null); setWing(n); }}
+          onOpen={pickRoom}
+          hidden={shown3d}
           pendingWing={wing}
+          viewRef={viewRef}
         />
-        {wing !== null ? (
+        {ready3d ? (
           <Resort3D
-            key="3d"
             wing={wing}
-            rooms={byWing.get(wing) ?? []}
+            view={() => viewRef.current()}
+            rooms={wing !== null ? byWing.get(wing) ?? [] : []}
             stOf={stOf}
             isMatch={isMatch}
             staffAt={staffAt}
+            goRoom={goRoom}
             onOpen={onOpen}
             openRoom={openRoom ?? null}
             onBack={back}
-            onReady={() => setShown3d(true)}
+            onShown={() => setShown3d(true)}
+            onHidden={() => setShown3d(false)}
           />
+        ) : null}
+        {waiting ? (
+          <p className="rm-loading" role="status">
+            <Progress className="rm-spin" aria-hidden="true" /> Opening {wingLabel(wing)} in 3D{pct > 0 && pct < 1 ? ` · ${Math.round(pct * 100)}%` : ""}
+          </p>
         ) : null}
       </Card>
 
@@ -118,8 +144,8 @@ export function ResortMapView({
         markers={markers}
         hover={hover}
         setHover={setHover}
-        onWing={setWing}
-        onOpen={onOpen}
+        onWing={(n) => { setGoRoom(null); setWing(n); }}
+        onOpen={pickRoom}
         onBack={back}
       />
     </div>
@@ -129,7 +155,8 @@ export function ResortMapView({
 /* ───────────────────────── 2D: the flat map ───────────────────────── */
 
 function FlatMap({
-  byWing, stOf, isMatch, staffAt, sosWings, hover, setHover, onWing, onOpen, hidden, pendingWing,
+  byWing, stOf, isMatch, staffAt, sosWings, hover, setHover,
+  onWing, onOpen, hidden, pendingWing, viewRef,
 }: {
   s: HmsState;
   byWing: Map<number, Room[]>;
@@ -143,6 +170,8 @@ function FlatMap({
   onOpen: (num: string) => void;
   hidden: boolean;
   pendingWing: number | null;
+  /** filled with a function that reports what the map shows, so the 3D camera can line up with it */
+  viewRef: { current: () => OverheadView };
 }) {
   const box = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ w: 800, h: 600 });
@@ -150,10 +179,10 @@ function FlatMap({
   const drag = useRef<{ x: number; y: number; vx: number; vy: number; moved: boolean } | null>(null);
   const [ctrlHint, setCtrlHint] = useState(false);
 
-  // the picture fits the height (portrait), centred
-  const baseH = size.h, baseW = baseH * (WORLD_W / WORLD_H);
+  // the picture fits the box (the stage has the picture's own shape, so it fills it edge to edge)
+  const baseH = Math.min(size.h, size.w * (WORLD_H / WORLD_W)), baseW = baseH * (WORLD_W / WORLD_H);
   const fit = useCallback((k: number, x: number, y: number): View => {
-    const w = baseW * k, h = baseH * k, m = 48;
+    const w = baseW * k, h = baseH * k, m = 0;
     const cx = w <= size.w ? (size.w - w) / 2 : Math.min(m, Math.max(size.w - w - m, x));
     const cy = h <= size.h ? (size.h - h) / 2 : Math.min(m, Math.max(size.h - h - m, y));
     return { k, x: cx, y: cy };
@@ -211,6 +240,10 @@ function FlatMap({
     view.y + ((z - B.minZ) / WORLD_H) * baseH * view.k,
   ];
   const showRooms = view.k >= ROOM_ZOOM;
+  viewRef.current = () => {
+    const sx = (baseW * view.k) / WORLD_W, sy = (baseH * view.k) / WORLD_H;
+    return { x: B.minX + (size.w / 2 - view.x) / sx, z: B.minZ + (size.h / 2 - view.y) / sy, h: size.h / sy };
+  };
 
   return (
     <div
@@ -306,32 +339,48 @@ function FlatMap({
   );
 }
 
-/* ───────────────────────── 3D: one wing in the model ───────────────────────── */
+/* ───────────────────────── 3D: the same map, tilted ───────────────────────── */
 
 let preload: Promise<ResortMapEngine> | null = null;
+let engineObj: ResortMapEngine | null = null; // set as soon as the download starts, for its progress
+let engineReady = false;
 /** start downloading and preparing the 3D model without blocking the page */
 function loadEngine() {
   if (!preload) preload = import("@/lib/resort-map/engine").then(async ({ getResortMap }) => {
     const e = getResortMap();
+    engineObj = e;
     await e.ready;
     e.warm();
+    engineReady = true;
     return e;
   });
   return preload;
 }
-/** called once the 2D map is on screen: fetch the model when the browser is idle */
+/** called once the 2D map is on screen: fetch the model when the browser is idle; true once it is ready */
 export function usePreloadResort3D() {
+  const [ready, setReady] = useState(engineReady);
   useEffect(() => {
+    if (engineReady) return;
+    let alive = true;
     const idle = (cb: () => void) => ("requestIdleCallback" in window ? window.requestIdleCallback(cb, { timeout: 4000 }) : setTimeout(cb, 1500));
-    const t = setTimeout(() => idle(() => { loadEngine().catch(() => undefined); }), 800);
-    return () => clearTimeout(t);
+    const t = setTimeout(() => idle(() => { loadEngine().then(() => alive && setReady(true)).catch(() => undefined); }), 800);
+    return () => { alive = false; clearTimeout(t); };
   }, []);
+  return ready;
 }
 
+/**
+ * The 3D model lives under the 2D map the whole time, paused, so opening a wing never swaps pictures:
+ * the camera first jumps to exactly what the flat map shows (same centre, same zoom, straight down), the flat map
+ * fades out over that identical picture, and only then the camera tilts into the wing. Going back reverses it.
+ */
 function Resort3D({
-  wing, rooms, stOf, isMatch, staffAt, onOpen, openRoom, onBack, onReady,
+  wing, goRoom, view, rooms, stOf, isMatch, staffAt, onOpen, openRoom, onBack, onShown, onHidden,
 }: {
-  wing: number;
+  wing: number | null;
+  goRoom: { num: string; seq: number } | null;
+  /** what the 2D map shows right now */
+  view: () => OverheadView;
   rooms: Room[];
   stOf: (r: Room) => RoomStatus;
   isMatch: (r: Room) => boolean;
@@ -339,43 +388,71 @@ function Resort3D({
   onOpen: (num: string) => void;
   openRoom: string | null;
   onBack: () => void;
-  onReady: () => void;
+  /** the 3D picture is lined up under the 2D map: fade the 2D map out */
+  onShown: () => void;
+  /** the camera is back straight overhead: fade the 2D map in */
+  onHidden: () => void;
 }) {
   const host = useRef<HTMLDivElement>(null);
   const stage = useRef<HTMLDivElement>(null);
   const engineRef = useRef<ResortMapEngine | null>(null);
   const els = useRef(new Map<string, HTMLElement>());
-  const [ready, setReady] = useState(false);
-  const [failed, setFailed] = useState(false);
-  const [pct, setPct] = useState(0);
-  const onOpenRef = useRef(onOpen);
-  onOpenRef.current = onOpen;
+  const [mounted, setMounted] = useState(false);
+  const [atRoom, setAtRoom] = useState<string | null>(null);
+  const cbs = useRef({ onOpen, onShown, onHidden, view });
+  cbs.current = { onOpen, onShown, onHidden, view };
+  const open3d = useRef(false); // camera is (or is going) off the flat overhead view
+  const lastRoom = useRef<{ num: string; seq: number } | null>(null);
+
+  /** fly to the front of the room, then open its drawer */
+  const go = useCallback((num: string) => {
+    const e = engineRef.current;
+    if (!e) { cbs.current.onOpen(num); return; }
+    setAtRoom(num);
+    e.focusRoom(num, () => cbs.current.onOpen(num));
+  }, []);
+  const goRef = useRef(go);
 
   useEffect(() => {
     let alive = true;
-    const iv = setInterval(() => { const e = engineRef.current ?? null; if (e) setPct(e.loaded); }, 200);
-    import("@/lib/resort-map/engine").then(({ getResortMap }) => { if (alive) engineRef.current = getResortMap(); });
-    loadEngine()
-      .then((e) => {
-        if (!alive || !host.current) return;
-        engineRef.current = e;
-        e.mount(host.current, {
-          onRoom: (num) => onOpenRef.current(num),
-          onWing: () => undefined,
-          onFrame: () => place(e),
-        });
-        e.snapOverhead();
-        e.focusWing(wing);
-        setReady(true);
-        onReady();
-      })
-      .catch(() => alive && setFailed(true));
-    return () => { alive = false; clearInterval(iv); engineRef.current?.unmount(); };
-    // the wing is fixed for this mount (keyed); switching wings inside 3D re-focuses below
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    loadEngine().then((e) => {
+      if (!alive || !host.current) return;
+      engineRef.current = e;
+      e.mount(host.current, { onRoom: (num) => goRef.current(num), onWing: () => undefined, onFrame: () => place(e) });
+      e.snapOverhead(cbs.current.view());
+      e.renderOnce();
+      e.paused = true;
+      setMounted(true);
+    }).catch(() => undefined);
+    return () => { alive = false; engineRef.current?.unmount(); };
   }, []);
-  useEffect(() => { if (ready) engineRef.current?.focusWing(wing); }, [wing, ready]);
-  useEffect(() => { if (ready) engineRef.current?.setSelectedRoom(openRoom); }, [openRoom, ready]);
+
+  // wing / room picked, or back to the flat map
+  useEffect(() => {
+    const e = engineRef.current;
+    if (!mounted || !e) return;
+    const room = goRoom && goRoom !== lastRoom.current ? goRoom : null;
+    if (wing === null) {
+      setAtRoom(null);
+      if (!open3d.current) return;
+      open3d.current = false;
+      e.flyOverhead(cbs.current.view(), () => { cbs.current.onHidden(); setTimeout(() => { if (!open3d.current) e.paused = true; }, 500); });
+      return;
+    }
+    const move = () => { if (room) { lastRoom.current = room; go(room.num); } else { setAtRoom(null); e.focusWing(wing, true); } };
+    if (open3d.current) { move(); return; }
+    // line the 3D picture up under the flat map, let it draw, fade the flat map out, then tilt in
+    open3d.current = true;
+    e.paused = false;
+    e.snapOverhead(cbs.current.view());
+    let t: ReturnType<typeof setTimeout> | undefined;
+    const r1 = requestAnimationFrame(() => requestAnimationFrame(() => {
+      cbs.current.onShown();
+      t = setTimeout(move, 260);
+    }));
+    return () => { cancelAnimationFrame(r1); clearTimeout(t); };
+  }, [wing, goRoom, mounted, go]);
+  useEffect(() => { if (mounted) engineRef.current?.setSelectedRoom(openRoom); }, [openRoom, mounted]);
 
   function place(e: ResortMapEngine) {
     const items: Item[] = [];
@@ -387,10 +464,10 @@ function Resort3D({
   }
 
   return (
-    <div className={cn("rm3d", ready && "rm3d-on")} ref={stage}>
+    <div className={cn("rm3d", wing !== null && "rm3d-on")} ref={stage} aria-hidden={wing === null || undefined}>
       <div className="rm3d-canvas" ref={host} />
       <div className="rm3d-labels">
-        {ready && rooms.map((r) => {
+        {mounted && wing !== null && rooms.map((r) => {
           const st = stOf(r), meta = statusMeta[st], Icon = meta.icon;
           const who = staffAt.get(r.number);
           return (
@@ -399,7 +476,7 @@ function Resort3D({
               type="button"
               className={cn("rm-chip", meta.className, openRoom === r.number && "rm-chip-open", !isMatch(r) && "rm-dim", who?.line.kind === "sos" && "rm-chip-sos")}
               ref={(el) => { if (el) els.current.set(r.number, el); else els.current.delete(r.number); }}
-              onClick={() => onOpen(r.number)}
+              onClick={() => go(r.number)}
               onMouseEnter={() => engineRef.current?.setHoverRoom(r.number)}
               onMouseLeave={() => engineRef.current?.setHoverRoom(null)}
               title={`Room ${r.number} · ${meta.label}${who ? ` · ${who.staff.name}` : ""}`}
@@ -411,18 +488,20 @@ function Resort3D({
           );
         })}
       </div>
-      <div className="rm-bar">
-        <Button variant="hmsSecondary" size="hmsSm" onClick={onBack}><ArrowBack aria-hidden="true" /> All wings</Button>
-        <span><b>{wingLabel(wing)}</b></span>
-      </div>
-      {!ready ? (
-        <p className="rm-loading" role="status">
-          {failed ? "3D could not open on this device. The 2D map and the side panel still show everything."
-            : <><Progress className="rm-spin" aria-hidden="true" /> Opening {wingLabel(wing)} in 3D{pct > 0 && pct < 1 ? ` · ${Math.round(pct * 100)}%` : ""}</>}
-        </p>
-      ) : (
-        <p className="rm-hint"><TouchApp aria-hidden="true" />Click a room for its details · drag to turn · Esc for all wings</p>
-      )}
+      {wing !== null ? (
+        <>
+          <div className="rm-bar">
+            <Button variant="hmsSecondary" size="hmsSm" onClick={onBack}><ArrowBack aria-hidden="true" /> All wings</Button>
+            {atRoom ? (
+              <Button variant="hmsSecondary" size="hmsSm" onClick={() => { setAtRoom(null); engineRef.current?.focusWing(wing, true); }}>
+                {wingLabel(wing)}
+              </Button>
+            ) : null}
+            <span><b>{atRoom ? `Room ${atRoom}` : wingLabel(wing)}</b></span>
+          </div>
+          <p className="rm-hint"><TouchApp aria-hidden="true" />Click a room for its details · drag to turn · Esc for all wings</p>
+        </>
+      ) : null}
     </div>
   );
 }
@@ -571,7 +650,7 @@ function layout(items: Item[], host: HTMLElement | null) {
   if (!host) return;
   const W = host.clientWidth, H = host.clientHeight;
   const boxes = items.map((it) => ({ it, w: it.el.offsetWidth, h: it.el.offsetHeight, x: 0, y: 0 }));
-  const shown = boxes.filter((b) => b.it.p && b.it.p[1] > 0 && b.it.p[1] < H);
+  const shown = boxes.filter((b) => b.it.p && b.it.p[1] > 0 && b.it.p[1] < H && b.it.p[0] > 0 && b.it.p[0] < W);
   shown.sort((a, b) => b.it.p![1] - a.it.p![1]);
   const placed: { x0: number; x1: number; y0: number; y1: number }[] = [];
   const hits = (r: { x0: number; x1: number; y0: number; y1: number }) => placed.some((q) => r.x0 < q.x1 && r.x1 > q.x0 && r.y0 < q.y1 && r.y1 > q.y0);
