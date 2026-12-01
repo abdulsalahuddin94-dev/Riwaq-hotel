@@ -9,6 +9,7 @@ import {
   KeyRound,
   LogIn,
   LogOut,
+  Pencil,
   Phone,
   Receipt,
   Users,
@@ -1048,11 +1049,8 @@ function BookingDetail({ s, res }: { s: HmsState; res: Reservation }) {
               <LogOut aria-hidden="true" /> {resEnd(res) > DEMO_DATE ? "Check out early" : "Check out"}
             </Button>
           ) : null}
-          <Button variant="hmsGhost" size="hmsMd" onClick={() => bookingUi.open({ kind: "change", id: res.id, proposal: { focus: "dates" } })}>
-            <CalendarDays aria-hidden="true" /> {res.status === "checked_in" ? "Extend or shorten" : "Change dates"}
-          </Button>
-          <Button variant="hmsGhost" size="hmsMd" onClick={() => bookingUi.open({ kind: "change", id: res.id, proposal: { focus: "room" } })}>
-            <ArrowUp aria-hidden="true" /> Move or upgrade
+          <Button className="col-span-2" variant="hmsGhost" size="hmsMd" onClick={() => bookingUi.open({ kind: "change", id: res.id, proposal: {} })}>
+            <Pencil aria-hidden="true" /> Edit booking
           </Button>
           {res.status === "expected" && !res.roomId && assignable.length ? (
             <SelectField
