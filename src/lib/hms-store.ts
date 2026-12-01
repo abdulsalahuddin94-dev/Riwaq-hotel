@@ -55,7 +55,7 @@ export type HmsState = SeedState & {
 };
 
 const STORAGE_KEY = "riwaq-demo-state-v1";
-const VERSION = 11;
+const VERSION = 12;
 
 function freshState(seededAt = 0): HmsState {
   const seed = buildSeed();
