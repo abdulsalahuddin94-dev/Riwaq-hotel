@@ -6,6 +6,7 @@ import {
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
+  ListView,
   Clock,
   Crown,
   LogIn,
@@ -17,6 +18,8 @@ import {
   Zap,
 } from "./msym";
 import { toast } from "sonner";
+import { useNavigate, useSearch } from "@tanstack/react-router";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import {
@@ -37,6 +40,7 @@ import {
   displayStatus,
   holdsInventory,
   isReady,
+  needsFollowUp,
   type HmsState,
   resEnd,
   roomConflicts,
@@ -49,11 +53,12 @@ import { QueueGuestDialog } from "./desktop-dialogs";
 import { DesktopShell, useDesktop } from "./desktop-shell";
 import { ReceptionPanels } from "./desktop-pages";
 import { StatusChip } from "./status";
+import { BookingsList } from "./reservations-page";
 import { CalendarGrid, dateToIso, fmtShort, fmtWeekday, isoToDate, SearchField, SelectField } from "./fields";
 
 export function FrontDeskPage() {
   return (
-    <DesktopShell title="Front Desk" eyebrow="Room calendar · book, change and check guests in and out">
+    <DesktopShell title="Front Desk" eyebrow="Book, change, follow up and check guests in and out">
       <FrontDeskContent />
       <BookingLayer />
     </DesktopShell>
@@ -76,6 +81,8 @@ function FrontDeskContent() {
   const [focus, setFocus] = useState<Focus>("all");
   const [queueOpen, setQueueOpen] = useState(false);
   const today = DEMO_DATE;
+  const navigate = useNavigate();
+  const view = useSearch({ from: "/app/front-desk" }).view === "list" ? "list" : "calendar";
 
   const arrivalsDue = s.reservations.filter((r) => r.status === "expected" && r.arrivalDate <= today);
   const arrivedToday = s.reservations.filter((r) => r.status === "checked_in" && r.arrivalDate === today && (r.checkedInAt ?? -1) >= 0);
@@ -100,8 +107,33 @@ function FrontDeskContent() {
     },
   ];
 
+  const followUps = s.reservations.filter((r) => needsFollowUp(s, r)).length;
+  const setView = (v: string) => void navigate({ to: "/app/front-desk", search: v === "list" ? { view: "list" } : {}, replace: true });
+
   return (
-    <>
+    <Tabs value={view} onValueChange={setView} className="fd-views">
+      <div className="fd-head">
+        <TabsList className="ds-tabs" aria-label="Front Desk view">
+          <TabsTrigger value="calendar" className="ds-tab">
+            <CalendarDays aria-hidden="true" /> Calendar
+          </TabsTrigger>
+          <TabsTrigger value="list" className="ds-tab">
+            <ListView aria-hidden="true" /> List
+            {followUps ? <b className="ds-tab-count" aria-label={`${followUps} to follow up`}>{followUps}</b> : null}
+          </TabsTrigger>
+        </TabsList>
+        <div className="toolbar-actions fd-actions">
+          <Button variant="hmsGhost" size="hmsMd" onClick={() => setQueueOpen(true)}><Zap aria-hidden="true" /> Guest waiting</Button>
+          <Button variant="hmsSecondary" size="hmsMd" title="Check availability (A)" onClick={() => bookingUi.open({ kind: "availability" })}>
+            <CalendarDays aria-hidden="true" /> Check availability
+          </Button>
+          <Button variant="hmsPrimary" size="hmsMd" title="New booking (N)" onClick={() => bookingUi.open({ kind: "new", prefill: {} })}>
+            <Plus aria-hidden="true" /> New booking
+          </Button>
+        </div>
+      </div>
+
+      <TabsContent value="calendar" className="fd-view">
       <div className="fd-kpis" role="radiogroup" aria-label="Focus the calendar">
         {tiles.map((t) => {
           const I = t.icon;
@@ -132,11 +164,21 @@ function FrontDeskContent() {
         </div>
       </div>
 
-      <Calendar s={s} focus={focus} onClearFocus={() => setFocus("all")} onOpenRoom={openRoom} onQueue={() => setQueueOpen(true)} />
+      <Calendar s={s} focus={focus} onClearFocus={() => setFocus("all")} onOpenRoom={openRoom} />
+      </TabsContent>
+
+      <TabsContent value="list" className="fd-view">
+        <BookingsList
+          onShowOnCalendar={(id) => {
+            bookingUi.focus(id);
+            setView("calendar");
+          }}
+        />
+      </TabsContent>
 
       <ReceptionPanels />
       <QueueGuestDialog open={queueOpen} onOpenChange={setQueueOpen} />
-    </>
+    </Tabs>
   );
 }
 
@@ -151,13 +193,11 @@ function Calendar({
   focus,
   onClearFocus,
   onOpenRoom,
-  onQueue,
 }: {
   s: HmsState;
   focus: Focus;
   onClearFocus: () => void;
   onOpenRoom: (n: string) => void;
-  onQueue: () => void;
 }) {
   const today = DEMO_DATE;
   const ui = useBookingUi();
@@ -476,15 +516,6 @@ function Calendar({
           today={today}
           onStart={setStart}
         />
-        <div className="toolbar-actions tc-actions">
-          <Button variant="hmsGhost" size="hmsMd" onClick={onQueue}><Zap aria-hidden="true" /> Guest waiting</Button>
-          <Button variant="hmsSecondary" size="hmsMd" title="Check availability (A)" onClick={() => bookingUi.open({ kind: "availability" })}>
-            <CalendarDays aria-hidden="true" /> Check availability
-          </Button>
-          <Button variant="hmsPrimary" size="hmsMd" title="New booking (N)" onClick={() => bookingUi.open({ kind: "new", prefill: {} })}>
-            <Plus aria-hidden="true" /> New booking
-          </Button>
-        </div>
       </div>
 
         <div className="tc-filters">
