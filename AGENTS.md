@@ -37,6 +37,7 @@ Each person installs them in Claude Code once (not auto-enabled from this repo):
 ```
 
 ## Rules
+- Keep reception card headers outside independently scrollable body regions, so actions remain accessible while lists grow.
 - **Use the design system's components, always.** Every control comes from the design system: `src/components/ui/*` (shadcn/Radix) wrapped by `src/components/hms/fields.tsx` (`TextField`, `SearchField`, `NumberField`, `DateField`, `TimeField`, `SelectField`, `ChoiceCards`, `CalendarGrid`) and `Switch`, `Button`, `Dialog`, `Popover`. Never add a native `<select>`, `<input type=date|time|number|checkbox|radio>`, or a second component that does the same job differently. If a control you need is missing, add it to `fields.tsx` / `src/components/ui` (with `.ds-*` styles and a row in `docs/design-system.md` §Form fields) first, then use it. Why: after the project the team extracts the design system and component library from this code, so one component per job is the deliverable (PD-10).
 - Keep desktop account switching in the shared sidebar footer with an avatar trigger when collapsed, so it remains accessible without a topbar.
 - Keep desktop photo veils and sign-in backgrounds on the shared coastal theme tokens, so legacy overlays cannot recolour updated photography.

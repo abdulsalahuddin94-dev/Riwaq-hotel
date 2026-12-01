@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-01 · Four aligned Front Desk reception cards · @abdulsalahuddin94-dev
+- **What:** Arranged waiting guests, housekeeping requests, arrivals and minibar in four equal-height cards with fixed headers and independent keyboard-accessible scrolling; narrow screens use two or one columns.
+- **Why:** The owner found the unframed bottom section random and explicitly requested four side-by-side cards.
+- **Decisions:** Presentation only; empty cards stay visible and existing actions and operational rules remain unchanged.
+- **PR:** Not opened from the Lovable session.
+
 ## 2026-12-01 · Clearer Front Desk reception layout · @abdulsalahuddin94-dev
 - **What:** Replaced four cramped reception cards with two-column unframed sections, aligned headers, readable wrapping details, stable action columns and shared Button controls.
 - **Why:** The screenshot showed squeezed request titles, truncated notes and uneven sections.

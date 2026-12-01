@@ -1,5 +1,7 @@
 # Roadmap — Riwaq demo
 
+- [x] Arrange and verify four aligned Front Desk cards with independent scrolling
+
 - [x] Rebalance Front Desk reception sections and verify request, room and minibar actions
 
 - [x] Refine Front Desk calendar visuals and verify navigation, filters and booking details

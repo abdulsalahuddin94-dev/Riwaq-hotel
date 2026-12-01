@@ -516,10 +516,10 @@ export function ReceptionPanels() {
   return (
     <>
       <div className="fd-below">
-          {queued.length ? (
             <section className="content-panel queue-panel">
               <div className="section-heading"><div><h2>Guests waiting</h2><p>{queued.length} guests in the lobby</p></div></div>
-              <div className="queue-list">
+              <div className="reception-card-body" tabIndex={0} role="region" aria-label="Guests waiting list">
+              {queued.length ? <div className="queue-list">
                 {queued.map((r) => (
                   <Button variant="hmsGhost" type="button" key={r.number} onClick={() => openRoom(r.number)}>
                     <Zap aria-hidden="true" />
@@ -527,14 +527,15 @@ export function ReceptionPanels() {
                     <StatusChip status={displayStatus(r, s.settings)} />
                   </Button>
                 ))}
+              </div> : <EmptyState title="No guests waiting" />}
               </div>
             </section>
-          ) : null}
           <section className="content-panel reception-requests">
             <div className="section-heading">
               <div><h2>Requests to housekeeping</h2><p>{requests.filter((q) => q.status !== "completed").length} active · {requests.filter((q) => q.status === "completed").length} completed</p></div>
               <Button variant="hmsPrimary" size="hmsMd" onClick={() => setRequestOpen(true)}><Send aria-hidden="true" /> New request</Button>
             </div>
+            <div className="reception-card-body" tabIndex={0} role="region" aria-label="Housekeeping requests list">
             {requests.length === 0 ? (
               <EmptyState title="No requests today" action="New request" onAction={() => setRequestOpen(true)} />
             ) : (
@@ -559,6 +560,7 @@ export function ReceptionPanels() {
                 })}
               </ul>
             )}
+            </div>
           </section>
           <ArrivalsPanel onOpen={openRoom} />
           <MinibarChargesPanel onOpen={openRoom} />

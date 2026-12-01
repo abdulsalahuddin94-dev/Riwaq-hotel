@@ -26,6 +26,7 @@ import {
   Watch,
   X,
 } from "./msym";
+import { EmptyState } from "./demo-states";
 import { Button } from "@/components/ui/button";
 import { TextField } from "./fields";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
@@ -312,10 +313,9 @@ export function ArrivalsPanel({ onOpen }: { onOpen: (n: string) => void }) {
   const s = useHms();
   const rows = s.rooms
     .map((room) => ({ room, risk: arrivalRisk(s, room) }))
-    .filter((x) => x.risk && !x.room.queue)
-    .sort((a, b) => a.risk!.eta - b.risk!.eta || a.room.number.localeCompare(b.room.number));
-  if (!rows.length) return null;
-  const pending = rows.filter((x) => x.risk!.risk !== "ready");
+    .filter((x): x is typeof x & { risk: NonNullable<typeof x.risk> } => x.risk !== null && !x.room.queue)
+    .sort((a, b) => a.risk.eta - b.risk.eta || a.room.number.localeCompare(b.room.number));
+  const pending = rows.filter((x) => x.risk.risk !== "ready");
   const readyCount = rows.length - pending.length;
   return (
     <section className="content-panel reception-arrivals">
@@ -327,7 +327,8 @@ export function ArrivalsPanel({ onOpen }: { onOpen: (n: string) => void }) {
           </p>
         </div>
       </div>
-      <ul className="arrival-list">
+      <div className="reception-card-body" tabIndex={0} role="region" aria-label="Arrivals today list">
+      {pending.length ? <ul className="arrival-list">
         {pending.map(({ room }) => {
           const res = guestProfile(s, room);
           return (
@@ -348,7 +349,8 @@ export function ArrivalsPanel({ onOpen }: { onOpen: (n: string) => void }) {
             </li>
           );
         })}
-      </ul>
+      </ul> : <EmptyState title={rows.length ? "All arrival rooms are ready" : "No arrivals today"} />}
+      </div>
     </section>
   );
 }
@@ -386,6 +388,7 @@ export function MinibarChargesPanel({ onOpen }: { onOpen: (n: string) => void })
           </Button>
         ) : null}
       </div>
+      <div className="reception-card-body" tabIndex={0} role="region" aria-label="Minibar charges list">
       {rooms.length ? (
         <ul className="minibar-list">
           {(all ? rooms : rooms.slice(0, 4)).map((r) => (
@@ -414,12 +417,13 @@ export function MinibarChargesPanel({ onOpen }: { onOpen: (n: string) => void })
             </li>
           ))}
         </ul>
-      ) : null}
+      ) : <EmptyState title="No minibar charges to post" />}
       {rooms.length > 4 ? (
         <Button variant="hmsGhost" size="hmsSm" onClick={() => setAll((v) => !v)}>
           {all ? "Show fewer" : `Show all ${rooms.length}`}
         </Button>
       ) : null}
+      </div>
     </section>
   );
 }

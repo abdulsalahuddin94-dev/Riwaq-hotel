@@ -1,6 +1,6 @@
 # Design system
 
-Front Desk reception work below the calendar uses a two-column, unframed layout (one column below 1150px), not four narrow floating cards. Section headings share a 76px baseline and divided rows; requests and minibar use fixed room/status/action tracks with wrapping detail text. All room and guest actions use the shared Button. Changes are scoped to `.fd-below` and preserve operational states.
+Front Desk reception work below the calendar uses four equal-width, 440px-high cards with 8px corners and fixed 132px headers. Each `.reception-card-body` scrolls independently, supports keyboard focus, and contains wrapping detail rows with actions on a separate line. All four cards remain present with empty states. Below 1250px the grid becomes two columns, and below 600px one column. All actions use the shared Button; changes are scoped to `.fd-below` and preserve operational states.
 
 Desktop photography overlays and sign-in backgrounds use `--md-photo-overlay` and `--md-coastal-gradient`, shared with the sidebar. Do not apply legacy purple/brown night veils over the coastal images. Photo files and mobile styling remain independent.
 
