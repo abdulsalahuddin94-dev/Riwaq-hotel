@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import {
   AlertTriangle,
+  ShieldAlert,
   ArrowUpRight,
   CalendarDays,
   CheckCircle2,
@@ -543,7 +544,10 @@ export function ReceptionPanels() {
   const [requestOpen, setRequestOpen] = useState(false);
   const now = demoNow(s);
   const queued = s.rooms.filter((r) => r.queue);
-  const requests = s.requests.filter((q) => q.status !== "cancelled" && (q.status !== "completed" || (q.completedAt ?? 0) >= now - 120));
+  const requests = s.requests
+    .filter((q) => q.status !== "cancelled" && (q.status !== "completed" || (q.completedAt ?? 0) >= now - 120))
+    // An open guest emergency always sits on top.
+    .sort((a, b) => Number(b.type === "emergency" && b.status !== "completed") - Number(a.type === "emergency" && a.status !== "completed"));
   return (
     <>
       <div className="fd-below">
@@ -563,7 +567,7 @@ export function ReceptionPanels() {
             </section></Card>
           <Card asChild padding="none"><section className="content-panel reception-requests">
             <div className="section-heading">
-              <div><h2>Requests to housekeeping</h2><p>{requests.filter((q) => q.status !== "completed").length} active · {requests.filter((q) => q.status === "completed").length} completed</p></div>
+              <div><h2>Guest requests</h2><p>{requests.filter((q) => q.status !== "completed").length} active · {requests.filter((q) => q.status === "completed").length} completed</p></div>
               <Button variant="hmsPrimary" size="hmsMd" onClick={() => setRequestOpen(true)}><Send aria-hidden="true" /> New request</Button>
             </div>
             <div className="reception-card-body" tabIndex={0} role="region" aria-label="Housekeeping requests list">
@@ -572,18 +576,23 @@ export function ReceptionPanels() {
             ) : (
               <ul className="request-list">
                 {requests.map((q) => {
-                  const meta = REQUEST_STATE[q.status];
+                  const emergency = q.type === "emergency";
+                  const meta = emergency && q.status === "acknowledged" ? { label: "Security on the way", icon: ShieldAlert, className: "req-emergency" } : emergency && q.status === "pending" ? { label: "Emergency", icon: AlertTriangle, className: "req-emergency" } : REQUEST_STATE[q.status];
                   const Icon = meta.icon;
                   return (
-                    <li key={q.id}>
+                    <li key={q.id} className={cn(emergency && q.status !== "completed" && "request-emergency")}>
                       <Button variant="hmsGhost" type="button" className="request-room" aria-label={`Open room ${q.room}`} onClick={() => openRoom(q.room)}>{q.room}</Button>
                       <div>
-                        <strong><ItemThumbs q={q} />{requestTitle(q)}{q.urgent ? " · guest waiting" : ""}</strong>
+                        <strong><ItemThumbs q={q} />{requestTitle(q)}{q.urgent && !emergency ? " · guest waiting" : ""}</strong>
                         {q.source === "guest" ? <QrSourceTag /> : null}
-                        <span>{q.note ? `${q.note} · ` : ""}{q.category === "front_office" ? "Front desk" : staffName(s, q.assignedTo)} · {fmtTime(q.requestedAt)}{q.status !== "completed" && lateBy(q, now) ? ` · ${lateBy(q, now)} min late` : ""}</span>
+                        <span>{q.note ? `${q.note} · ` : ""}{emergency ? "Manager and security" : q.category === "front_office" ? "Front desk" : staffName(s, q.assignedTo)} · {fmtTime(q.requestedAt)}{!emergency && q.status !== "completed" && lateBy(q, now) ? ` · ${lateBy(q, now)} min late` : ""}</span>
                       </div>
                       <span className={cn("request-state", meta.className)}><Icon aria-hidden="true" /> {meta.label}</span>
-                      {q.category === "front_office" && q.status !== "completed" && q.status !== "cancelled" ? (
+                      {emergency && q.status === "pending" ? (
+                        <Button variant="hmsPrimary" size="hmsSm" onClick={() => { hms.setRequestStatus(q.id, "acknowledged", actor); toast.success(`Security sent to Room ${q.room}`, { duration: 2000 }); }}>Send security</Button>
+                      ) : emergency && q.status === "acknowledged" ? (
+                        <Button variant="hmsPrimary" size="hmsSm" onClick={() => { hms.setRequestStatus(q.id, "completed", actor); toast.success(`Room ${q.room} emergency handled`, { duration: 2000 }); }}>Handled</Button>
+                      ) : q.category === "front_office" && q.status !== "completed" && q.status !== "cancelled" ? (
                         <Button variant="hmsPrimary" size="hmsSm" onClick={() => { hms.setRequestStatus(q.id, "completed", actor); toast.success(`${requestTitle(q)} · Room ${q.room} done`, { duration: 2000 }); }}>Done</Button>
                       ) : q.status === "pending" ? (
                         <Button variant="hmsGhost" size="hmsSm" onClick={() => { hms.setRequestStatus(q.id, "cancelled", actor); toast.success("Request cancelled", { duration: 2000 }); }}>Cancel</Button>

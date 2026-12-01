@@ -84,6 +84,7 @@ export const RotateCcw = make("restart_alt");
 export const Search = make("search");
 export const Settings = make("settings");
 export const ShieldCheck = make("verified_user");
+export const ShieldAlert = make("shield_person");
 export const Sparkles = make("auto_awesome");
 export const Table2 = make("table");
 export const Timer = make("timer");
