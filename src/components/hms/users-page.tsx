@@ -13,7 +13,9 @@ import {
   Trash2,
 } from "./msym";
 import { toast } from "sonner";
+import { SearchField, SelectField, TextField } from "./fields";
 import { Button } from "@/components/ui/button";
+import { Switch } from "@/components/ui/switch";
 import {
   Dialog,
   DialogContent,
@@ -111,15 +113,7 @@ function UsersContent() {
             </p>
           </div>
           <div className="toolbar-actions">
-            <label className="room-search users-search">
-              <Search aria-hidden="true" />
-              <input
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder="Search by name"
-                aria-label="Search by name"
-              />
-            </label>
+            <SearchField className="users-search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search by name" aria-label="Search by name" />
             <Button variant="hmsPrimary" size="hmsMd" onClick={() => setEditing("new")}>
               <UserPlus aria-hidden="true" /> Create user
             </Button>
@@ -143,11 +137,7 @@ function UsersContent() {
           </div>
           {inactive ? (
             <label className="users-inactive-toggle">
-              <input
-                type="checkbox"
-                checked={showInactive}
-                onChange={(e) => setShowInactive(e.target.checked)}
-              />{" "}
+              <Switch checked={showInactive} onCheckedChange={setShowInactive} />
               Show deactivated ({inactive})
             </label>
           ) : null}
@@ -362,7 +352,7 @@ function UserForm({
         />
         <label className="span-2">
           Full name
-          <input
+          <TextField
             autoFocus
             value={name}
             onChange={(e) => {
@@ -375,24 +365,19 @@ function UserForm({
         </label>
         <label>
           Job
-          <select
+          <SelectField
             value={role}
-            onChange={(e) => {
-              setRole(e.target.value as Role);
+            onChange={(v) => {
+              setRole(v as Role);
               setError(null);
             }}
-          >
-            {ROLE_ORDER.map((r) => (
-              <option key={r} value={r}>
-                {roleLabel[r]}
-              </option>
-            ))}
-          </select>
+            options={ROLE_ORDER.map((r) => ({ value: r, label: roleLabel[r] }))}
+          />
         </label>
         {onPhone ? (
           <label>
             Mobile number <span className="label-optional">optional</span>
-            <input
+            <TextField
               value={phone}
               onChange={(e) => setPhone(e.target.value)}
               placeholder="+974 5555 0000"
@@ -403,7 +388,7 @@ function UserForm({
         ) : (
           <label>
             Work email
-            <input
+            <TextField
               type="email"
               value={email}
               onChange={(e) => {

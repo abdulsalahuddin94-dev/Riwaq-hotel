@@ -144,6 +144,24 @@ Defined once in `statusMeta` (`src/lib/demo-data.ts`) and rendered by `StatusChi
 - **Morning briefing** (`.briefing-card`): brass-wash card, sun mark, numbered lines typed once per session.
 - **Assistant** (`.assistant-trigger`, `.assistant-*`): "Ask Riwaq AI" pill next to the bell (glass-navy on the photo); right sheet with chat bubbles, row lists, action buttons, suggestion chips.
 
+## 7·3. Form fields (2026-12-01) · one component per job (PD-10)
+Every desktop control comes from `src/components/hms/fields.tsx`, which wraps the shadcn/Radix primitives in `src/components/ui`. Never use a native `<select>`, date, time, number, checkbox or radio input, and never build a look-alike. Missing a control? Add it here first.
+
+| Job | Component | Built on | Notes |
+|---|---|---|---|
+| Single-line text | `TextField` | `ui/input` | 40px, `--r-sm`. In forms: soft fill; in toolbars: white + hairline. |
+| Search / filter box | `SearchField` | `ui/input` | Leading magnifier. |
+| Whole number (guests, nights, keys) | `NumberField` | `ui/input` + buttons | − / + steppers, typing still works, min/max clamp. |
+| One date | `DateField` | `ui/popover` + `CalendarGrid` | Shows "Wed 23 Sep 2026"; `min`/`max` disable days; `stay` shades the booking's nights. |
+| Month grid | `CalendarGrid` | `ui/calendar` (react-day-picker) | Material Symbols chevrons, weeks from Sunday, Thu/Fri marked as weekend-rate nights, today ringed. Also used by the Front Desk date navigator. |
+| Time of day | `TimeField` | `SelectField` | 30-min steps by default (15 in follow-up), shown as 3:00 PM. |
+| Pick from a list | `SelectField` | `ui/select` (Radix) | Options can carry a muted hint ("ready now") and a group header ("Suite · upgrade"). Values are strings; use "all"/"none", never "". |
+| Pick one of a few, shown as cards | `ChoiceCards` | Radix RadioGroup | Visible radio dot + text, never colour alone. Room types, upgrade charge. |
+| On / off | `Switch` | `ui/switch` | Label text beside it. |
+| Date window on a page | `DateNavigator` (Front Desk) | `CalendarGrid` + `ui/popover` | Segmented earlier · Today · later and a range button. |
+
+Select menus and popovers share `.ds-menu` / `.ds-pop`: card surface, `--r-md`/`--r-lg`, `--shadow-lg`. Focus: orange ring `0 0 0 1px var(--primary), 0 0 0 4px rgb(233 144 35 / .2)`. The `ui/select` icons are Material Symbols (`msym.tsx`), like the rest of the dashboard.
+
 ## 7a. Pictures and illustrations
 Art lives in `illustrations.tsx`. Scene and room photos are AI-generated WebP files in `src/assets/photos/` (fictional property, no people, no text, no real hotel); pictograms, job pictures and empty states are original inline SVG. Staff avatars show the uploaded photo, else a sample human portrait from randomuser.me (`portraitFor`, same picking rule as Eman's staff app), else the illustrated SVG avatar if the image fails to load. No stock or real hotel imagery, in the juss/brass/mud palette plus a night palette (`--night-*`) for the login and welcome hero.
 - **Field staff read little:** on mobile, every list row and choice carries a picture: room thumbnails show the room type and the bed state (messy → in progress → made), checklist items get a pictogram tinted by zone, issue categories, pause and skip reasons get icons, staff pick themselves by illustrated face.
@@ -167,7 +185,7 @@ Room drawers use `RoomDrawerHeader` with photographs resolved by the existing fl
 Default · loading/skeleton · empty · error with retry · success feedback (toast via sonner).
 
 ## 9. Don'ts
-No eyebrow/kicker labels above headings, no hero metric-card rows, no progress rings except the one readiness gauge in the welcome hero, no gradient text, no emoji icons, no real hotel logos or photos, no "Demo" labels, no claim that a PMS or server is connected.
+No native form controls and no second component for a job the design system already covers (PD-10, §7·3). No eyebrow/kicker labels above headings, no hero metric-card rows, no progress rings except the one readiness gauge in the welcome hero, no gradient text, no emoji icons, no real hotel logos or photos, no "Demo" labels, no claim that a PMS or server is connected.
 
 ## 10. Before merging UI changes
 Run `/impeccable critique` (or `polish`) on the changed screen and an Intent accessibility pass (see `AGENTS.md`). Check desktop at 1440px and mobile at 390px.

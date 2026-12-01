@@ -23,6 +23,7 @@ import {
 } from "./msym";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { SelectField } from "./fields";
 import { AI_INSPECTOR_ID, AI_INSPECTOR_NAME, inspectionPoints, wingLabel, fmtDuration, fmtTime, type GuestRequest, guestRequestLabel, personaStaff, property, type Room, type RoomStatus, statusMeta } from "@/lib/demo-data";
 import {
   activeMinutes,
@@ -237,22 +238,21 @@ function BoardContent() {
               </div>
               <div className="filter-group">
                 <span>Wing</span>
-                <select value={floor} onChange={(e) => setFloor(e.target.value)}>
-                  <option value="all">All wings</option>
-                  {[1, 2, 3, 4, 5].map((f) => <option key={f} value={f}>{wingLabel(f)}</option>)}
-                </select>
+                <SelectField aria-label="Wing" value={floor} onChange={setFloor} options={[{ value: "all", label: "All wings" }, ...[1, 2, 3, 4, 5].map((f) => ({ value: String(f), label: wingLabel(f) }))]} />
                 <span>Attendant</span>
-                <select value={attendant} onChange={(e) => setAttendant(e.target.value)}>
-                  <option value="all">Everyone</option>
-                  {staff.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-                </select>
+                <SelectField aria-label="Attendant" value={attendant} onChange={setAttendant} options={[{ value: "all", label: "Everyone" }, ...staff.map((p) => ({ value: p.id, label: p.name }))]} />
                 <span>Flag</span>
-                <select value={flag} onChange={(e) => setFlag(e.target.value as typeof flag)}>
-                  <option value="none">Any</option>
-                  <option value="queue">Queue rooms</option>
-                  <option value="anomaly">Accountability signals</option>
-                  <option value="unassigned">Unassigned</option>
-                </select>
+                <SelectField
+                  aria-label="Flag"
+                  value={flag}
+                  onChange={(v) => setFlag(v as typeof flag)}
+                  options={[
+                    { value: "none", label: "Any" },
+                    { value: "queue", label: "Queue rooms" },
+                    { value: "anomaly", label: "Accountability signals" },
+                    { value: "unassigned", label: "Unassigned" },
+                  ]}
+                />
                 {activeFilters ? <Button variant="hmsGhost" size="hmsSm" onClick={clear}><X aria-hidden="true" /> Clear</Button> : null}
               </div>
             </section>

@@ -25,6 +25,7 @@ import {
 } from "@/components/ui/dialog";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { Switch } from "@/components/ui/switch";
+import { ChoiceCards, DateField, NumberField, SelectField, TextField, TimeField } from "./fields";
 import {
   addDays,
   daysBetween,
@@ -165,21 +166,22 @@ function DateRange({
   minArrival?: string;
 }) {
   const departure = addDays(arrival, nights);
+  const stay = { from: arrival, to: departure };
   return (
     <>
       <label>
         Arrival
-        <input type="date" value={arrival} min={minArrival} disabled={lockArrival} onChange={(e) => e.target.value && onChange(e.target.value, nights)} />
+        <DateField value={arrival} min={minArrival} disabled={lockArrival} stay={stay} today={DEMO_DATE} onChange={(v) => onChange(v, nights)} />
       </label>
       <label>
         Departure
-        <input
-          type="date"
+        <DateField
           value={departure}
           min={addDays(arrival, lockArrival ? Math.max(0, daysBetween(arrival, DEMO_DATE)) || 1 : 1)}
-          onChange={(e) => {
-            if (!e.target.value) return;
-            const n = daysBetween(arrival, e.target.value);
+          stay={stay}
+          today={DEMO_DATE}
+          onChange={(v) => {
+            const n = daysBetween(arrival, v);
             if (n >= 1) onChange(arrival, n);
           }}
         />
@@ -267,7 +269,7 @@ function AvailabilityDialog({ from, onClose }: { from?: string | undefined; onCl
           <DateRange arrival={arrival} nights={nights} onChange={(a, n) => { setArrival(a); setNights(n); }} />
           <label>
             Guests
-            <input type="number" min={1} max={8} value={guests} onChange={(e) => setGuests(Math.max(1, Number(e.target.value) || 1))} />
+            <NumberField min={1} max={8} value={guests} onChange={setGuests} />
           </label>
         </div>
         <p className="muted-line">
@@ -407,74 +409,79 @@ function NewBookingDialog({ prefill, onClose }: { prefill: NewBookingPrefill; on
             <DateRange arrival={arrival} nights={nights} onChange={(a, n) => { setArrival(a); setNights(n); setError(null); }} />
             <label>
               Guests
-              <input type="number" min={1} max={8} value={guests} onChange={(e) => setGuests(Math.max(1, Number(e.target.value) || 1))} />
+              <NumberField min={1} max={8} value={guests} onChange={setGuests} />
             </label>
           </div>
-          <fieldset className="span-2 type-cards">
-            <legend>Room type</legend>
-            {ROOM_TYPES.map((t) => {
-              const left = sellableFor(s, t, arrival, nights);
-              const fits = guests <= CAPACITY[t];
-              return (
-                <label key={t} className={cn("type-card", type === t && "type-card-on", (!left || !fits) && "type-card-off")}>
-                  <input type="radio" name="roomType" value={t} checked={type === t} onChange={() => { setType(t); setRoomId(""); }} />
-                  <strong>{t}</strong>
-                  <span>{fmtQar(stayTotal(t, arrival, nights))}</span>
-                  <small>
-                    {left ? `${left} left` : "Sold out"} · sleeps {CAPACITY[t]}
-                  </small>
-                </label>
-              );
-            })}
-          </fieldset>
+          <div className="span-2 type-field">
+            <span className="field-label" id="nb-type">Room type</span>
+            <ChoiceCards
+              aria-label="Room type"
+              className="type-cards"
+              value={type}
+              onChange={(v) => { setType(v as RoomType); setRoomId(""); }}
+              options={ROOM_TYPES.map((t) => {
+                const left = sellableFor(s, t, arrival, nights);
+                const fits = guests <= CAPACITY[t];
+                return {
+                  value: t,
+                  off: !left || !fits,
+                  label: (
+                    <>
+                      <strong>{t}</strong>
+                      <span>{fmtQar(stayTotal(t, arrival, nights))}</span>
+                    </>
+                  ),
+                  hint: `${left ? `${left} left` : "Sold out"} · sleeps ${CAPACITY[t]}`,
+                };
+              })}
+            />
+          </div>
           <label className="span-2">
             Room
-            <select value={roomId} onChange={(e) => setRoomId(e.target.value)}>
-              <option value="none">No room yet · place it later</option>
-              {rooms.map((r) => (
-                <option key={r.number} value={r.number}>
-                  {r.number} · {wingShort(r.floor)}
-                  {arrival === DEMO_DATE ? ` · ${isReady(s, r) ? "ready now" : "being prepared"}` : ""}
-                  {r.arrival ? " · held for another arrival" : ""}
-                </option>
-              ))}
-            </select>
+            <SelectField
+              value={roomId || "none"}
+              onChange={setRoomId}
+              options={[
+                { value: "none", label: "No room yet", hint: "place it later" },
+                ...rooms.map((r) => ({
+                  value: r.number,
+                  label: `${r.number} · ${wingShort(r.floor)}`,
+                  hint: [arrival === DEMO_DATE ? (isReady(s, r) ? "ready now" : "being prepared") : "", r.arrival ? "held for another arrival" : ""].filter(Boolean).join(" · ") || undefined,
+                })),
+              ]}
+            />
           </label>
           <label className="span-2">
             Guest name
-            <input autoFocus value={name} onChange={(e) => { setName(e.target.value); setError(null); }} placeholder="e.g. Ms. Laila Mansour" autoComplete="off" />
+            <TextField autoFocus value={name} onChange={(e) => { setName(e.target.value); setError(null); }} placeholder="e.g. Ms. Laila Mansour" autoComplete="off" />
           </label>
           <label>
             Phone
-            <input value={phone} onChange={(e) => { setPhone(e.target.value); setError(null); }} placeholder="+974 5555 0000" inputMode="tel" dir="ltr" />
+            <TextField value={phone} onChange={(e) => { setPhone(e.target.value); setError(null); }} placeholder="+974 5555 0000" inputMode="tel" dir="ltr" />
           </label>
           <label>
             Email <span className="label-optional">optional</span>
-            <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="guest@example.com" dir="ltr" />
+            <TextField type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="guest@example.com" dir="ltr" />
           </label>
           <label>
             Booked by
-            <select value={source} onChange={(e) => setSource(e.target.value as Reservation["source"])}>
-              {(["Walk-in", "Phone", "Email", "Website"] as const).map((t) => (
-                <option key={t}>{t}</option>
-              ))}
-            </select>
+            <SelectField
+              value={source}
+              onChange={(v) => setSource(v as Reservation["source"])}
+              options={(["Walk-in", "Phone", "Email", "Website"] as const).map((t) => ({ value: t, label: t }))}
+            />
           </label>
           <label>
             Expected arrival time
-            <input type="time" value={eta} onChange={(e) => setEta(e.target.value)} />
+            <TimeField value={eta} onChange={setEta} />
           </label>
           <label>
             Guarantee
-            <select value={payment} onChange={(e) => setPayment(e.target.value as PaymentMethod)}>
-              <option value="Card">Card on file</option>
-              <option value="Cash">Pay at the hotel</option>
-              <option value="Company">Company account</option>
-            </select>
+            <SelectField value={payment} onChange={(v) => setPayment(v as PaymentMethod)} options={[{ value: "Card", label: "Card on file" }, { value: "Cash", label: "Pay at the hotel" }, { value: "Company", label: "Company account" }]} />
           </label>
           <label>
             Notes <span className="label-optional">optional</span>
-            <input value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="e.g. Late flight, baby cot" />
+            <TextField value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="e.g. Late flight, baby cot" />
           </label>
           <label className="span-2 request-urgent">
             <Switch checked={vip} onCheckedChange={setVip} /> VIP guest
@@ -599,48 +606,46 @@ function ChangeBookingDialog({ id, proposal, onClose }: { id: string; proposal: 
             />
             <label>
               Nights
-              <input type="number" min={1} max={60} value={nights} onChange={(e) => setNights(Math.max(1, Number(e.target.value) || 1))} />
+              <NumberField min={1} max={60} value={nights} onChange={setNights} />
             </label>
           </div>
           <label className="span-2">
             Room {inHouse ? <span className="label-optional">moving now needs a ready room</span> : null}
-            <select value={roomId} onChange={(e) => setRoomId(e.target.value)}>
-              {!inHouse ? <option value="">No room yet</option> : null}
-              {roomId && !roomChoices.some((g) => g.rooms.some((r) => r.number === roomId)) ? (
-                <option value={roomId}>{roomId} · taken on these dates</option>
-              ) : null}
-              {roomChoices.map((g) => (
-                <optgroup key={g.type} label={`${g.type}${g.type === res.roomType ? " · same type" : TYPE_RANK[g.type] > TYPE_RANK[res.roomType] ? ` · upgrade, ${fmtQar(ROOM_RATES[g.type] - ROOM_RATES[res.roomType])} more a night` : " · downgrade"}`}>
-                  {g.rooms.map((r) => (
-                    <option key={r.number} value={r.number}>
-                      {r.number} · {wingShort(r.floor)}
-                      {r.number === res.roomId ? " · current room" : arrival <= DEMO_DATE ? ` · ${isReady(s, r) ? "ready now" : "being prepared"}` : ""}
-                    </option>
-                  ))}
-                </optgroup>
-              ))}
-            </select>
+            <SelectField
+              value={roomId || "none"}
+              onChange={(v) => setRoomId(v === "none" ? "" : v)}
+              options={[
+                ...(!inHouse ? [{ value: "none", label: "No room yet" }] : []),
+                ...(roomId && !roomChoices.some((g) => g.rooms.some((r) => r.number === roomId)) ? [{ value: roomId, label: roomId, hint: "taken on these dates" }] : []),
+                ...roomChoices.flatMap((g) =>
+                  g.rooms.map((r) => ({
+                    value: r.number,
+                    group: `${g.type}${g.type === res.roomType ? " · same type" : TYPE_RANK[g.type] > TYPE_RANK[res.roomType] ? ` · upgrade, ${fmtQar(ROOM_RATES[g.type] - ROOM_RATES[res.roomType])} more a night` : " · downgrade"}`,
+                    label: `${r.number} · ${wingShort(r.floor)}`,
+                    hint: r.number === res.roomId ? "current room" : arrival <= DEMO_DATE ? (isReady(s, r) ? "ready now" : "being prepared") : undefined,
+                  })),
+                ),
+              ]}
+            />
           </label>
           {upgrade ? (
-            <fieldset className="span-2 choice-row">
-              <legend>Upgrade {res.roomType} → {newRoomType}</legend>
-              <label className={cn("choice", charge === "new" && "choice-on")}>
-                <input type="radio" name="charge" checked={charge === "new"} onChange={() => setCharge("new")} />
-                Charge the {newRoomType} rate
-              </label>
-              <label className={cn("choice", charge === "keep" && "choice-on")}>
-                <input type="radio" name="charge" checked={charge === "keep"} onChange={() => setCharge("keep")} />
-                Complimentary, keep the {oldType} rate
-              </label>
-            </fieldset>
+            <div className="span-2 type-field">
+              <span className="field-label">Upgrade {res.roomType} → {newRoomType}</span>
+              <ChoiceCards
+                aria-label={`Upgrade ${res.roomType} to ${newRoomType}`}
+                className="choice-row"
+                value={charge}
+                onChange={(v) => setCharge(v as typeof charge)}
+                options={[
+                  { value: "new", label: `Charge the ${newRoomType} rate` },
+                  { value: "keep", label: `Complimentary, keep the ${oldType} rate` },
+                ]}
+              />
+            </div>
           ) : null}
           <label>
             Reason
-            <select value={reason} onChange={(e) => setReason(e.target.value)}>
-              {CHANGE_REASONS.map((r) => (
-                <option key={r}>{r}</option>
-              ))}
-            </select>
+            <SelectField value={reason} onChange={setReason} options={CHANGE_REASONS.map((r) => ({ value: r, label: r }))} />
           </label>
           <label className="request-urgent change-notify">
             <Switch checked={notify} onCheckedChange={setNotify} /> Send the updated confirmation to the guest
@@ -792,23 +797,15 @@ function CheckInDialog({ id, onClose }: { id: string; onClose: () => void }) {
         <div className="form-grid form-grid-2">
           <label className="span-2">
             ID or passport number
-            <input autoFocus value={idNumber} onChange={(e) => { setIdNumber(e.target.value); setError(null); }} placeholder="e.g. 28763400012" dir="ltr" autoComplete="off" />
+            <TextField autoFocus value={idNumber} onChange={(e) => { setIdNumber(e.target.value); setError(null); }} placeholder="e.g. 28763400012" dir="ltr" autoComplete="off" />
           </label>
           <label>
             Payment
-            <select value={payment} onChange={(e) => setPayment(e.target.value as PaymentMethod)}>
-              <option value="Card">Card</option>
-              <option value="Cash">Cash</option>
-              <option value="Company">Company account</option>
-            </select>
+            <SelectField value={payment} onChange={(v) => setPayment(v as PaymentMethod)} options={[{ value: "Card", label: "Card" }, { value: "Cash", label: "Cash" }, { value: "Company", label: "Company account" }]} />
           </label>
           <label>
             Key cards
-            <select value={keys} onChange={(e) => setKeys(Number(e.target.value))}>
-              {[1, 2, 3, 4].map((k) => (
-                <option key={k} value={k}>{k}</option>
-              ))}
-            </select>
+            <NumberField min={1} max={4} value={keys} onChange={setKeys} />
           </label>
         </div>
         <div className="folio-box">
@@ -877,11 +874,7 @@ function CheckOutDialog({ id, onClose }: { id: string; onClose: () => void }) {
         <div className="form-grid">
           <label>
             Paid by
-            <select value={payment} onChange={(e) => setPayment(e.target.value as PaymentMethod)}>
-              <option value="Card">Card</option>
-              <option value="Cash">Cash</option>
-              <option value="Company">Company account</option>
-            </select>
+            <SelectField value={payment} onChange={(v) => setPayment(v as PaymentMethod)} options={[{ value: "Card", label: "Card" }, { value: "Cash", label: "Cash" }, { value: "Company", label: "Company account" }]} />
           </label>
         </div>
         <DialogFooter>
@@ -914,11 +907,7 @@ function CancelDialog({ id, onClose }: { id: string; onClose: () => void }) {
         <div className="form-grid">
           <label>
             Reason
-            <select value={reason} onChange={(e) => setReason(e.target.value)}>
-              {["Guest called to cancel", "Plans changed", "Booked elsewhere", "Duplicate booking"].map((r) => (
-                <option key={r}>{r}</option>
-              ))}
-            </select>
+            <SelectField value={reason} onChange={setReason} options={["Guest called to cancel", "Plans changed", "Booked elsewhere", "Duplicate booking"].map((r) => ({ value: r, label: r }))} />
           </label>
         </div>
         <DialogFooter>
@@ -1033,24 +1022,21 @@ function BookingDetail({ s, res }: { s: HmsState; res: Reservation }) {
             <ArrowUp aria-hidden="true" /> Move or upgrade
           </Button>
           {res.status === "expected" && !res.roomId && assignable.length ? (
-            <label className="inline-select booking-assign">
-              <span className="sr-only">Place in a room</span>
-              <select
-                value=""
-                onChange={(e) => {
-                  if (!e.target.value) return;
-                  hms.updateReservation(res.id, { roomId: e.target.value }, actor, `Room ${e.target.value} assigned`);
-                  toast.success(`Room ${e.target.value} held for ${res.guestName}`, { duration: 2500 });
-                }}
-              >
-                <option value="">Place in a room…</option>
-                {assignable.map((r) => (
-                  <option key={r.number} value={r.number}>
-                    {r.number} · {wingShort(r.floor)}{res.arrivalDate <= DEMO_DATE ? ` · ${isReady(s, r) ? "ready" : "being prepared"}` : ""}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <SelectField
+              aria-label="Place in a room"
+              className="booking-assign"
+              value=""
+              placeholder="Place in a room…"
+              onChange={(v) => {
+                hms.updateReservation(res.id, { roomId: v }, actor, `Room ${v} assigned`);
+                toast.success(`Room ${v} held for ${res.guestName}`, { duration: 2500 });
+              }}
+              options={assignable.map((r) => ({
+                value: r.number,
+                label: `${r.number} · ${wingShort(r.floor)}`,
+                hint: res.arrivalDate <= DEMO_DATE ? (isReady(s, r) ? "ready" : "being prepared") : undefined,
+              }))}
+            />
           ) : null}
           {res.status === "expected" ? (
             <Button variant="hmsGhost" size="hmsMd" onClick={() => bookingUi.open({ kind: "cancel", id: res.id })}>
