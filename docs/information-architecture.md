@@ -58,7 +58,7 @@ Roles in code: `ATTENDANT`, `MANAGER`, `FRONT_DESK` (shown as Front Office), `EN
 
 ## 6. Navigation principles
 - The console opens on the Live Board. What needs someone now lives in the **notification bell** on every page (2026-11-18), not in a strip on the board.
-- The Live Board rooms have two views of the same data (2026-11-29): **Wings** (default, tiles grouped by wing) and **3D Map** (the resort model: wing → rooms → room drawer). Both open the same room drawer, and filters apply to both.
+- The Live Board rooms have two views of the same data (2026-11-29): **Wings** (default, tiles grouped by wing) and **Map** (2026-12-01: flat 2D top-down map first → pick a wing → angled 3D view of that wing → room drawer; a side panel carries the details the map leaves out: work left per wing, rooms that need work, attendants, SOS). Both open the same room drawer, and filters apply to both.
 - Reception sees room status and sends requests; room details (checklist, timings, signals) are for the manager. There is no supervisor role since 2026-11-29: the AI photo inspection confirms rooms, and assignment, alerts and signals sit with the manager.
 - Details open in drawers and dialogs, so the manager never loses the board.
 - On the phone every screen has one primary action (64px footer button).

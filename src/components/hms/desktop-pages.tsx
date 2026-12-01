@@ -11,7 +11,7 @@ import {
   Send,
   Filter,
   LayoutGrid,
-  Map3D,
+  MapIcon,
   Moon,
   Plus,
   ShieldCheck,
@@ -128,7 +128,7 @@ export function BoardPage() {
 }
 
 const BOARD_VIEW_KEY = "riwaq-board-view";
-/** Wings (default) or 3D Map. Remembered per browser as a convenience; Wings when storage is unavailable. */
+/** Wings (default) or Map (2D, a wing opens in 3D). Remembered per browser as a convenience; Wings when storage is unavailable. */
 function useBoardView() {
   const [view, setView] = useState<"wings" | "map">("wings");
   useEffect(() => {
@@ -219,7 +219,7 @@ function BoardContent() {
                   <LayoutGrid aria-hidden="true" /> Wings
                 </button>
                 <button type="button" role="radio" aria-checked={view === "map"} className={cn(view === "map" && "segmented-on")} onClick={() => setView("map")}>
-                  <Map3D aria-hidden="true" /> 3D Map
+                  <MapIcon aria-hidden="true" /> Map
                 </button>
               </div>
               <Button variant={showFilters || activeFilters ? "hmsSecondary" : "hmsGhost"} size="hmsMd" onClick={() => setShowFilters((v) => !v)} aria-expanded={showFilters}>

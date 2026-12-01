@@ -1459,36 +1459,79 @@ img.staff-avatar-photo{display:block;border-radius:50%;object-fit:cover;backgrou
 .user-avatar-img{width:100%;height:100%;border-radius:50%;object-fit:cover}.user-avatar:has(.user-avatar-img){overflow:hidden;padding:0}
 .floor-total{margin-inline-start:6px;color:var(--neutral-500);font-size:12px;font-weight:500}
 
-/* ───────── Live Board · 3D Map view (resort-map-view.tsx) ───────── */
-.board-view-switch button{display:inline-flex;align-items:center;gap:6px}.board-view-switch svg{width:16px;height:16px}
-.resort-map{border-top:1px solid var(--neutral-100)}
-.resort-map-stage{position:relative;height:clamp(520px,70vh,780px);overflow:hidden;background:#2b211b;isolation:isolate}
-.resort-map-canvas-host{position:absolute;inset:0}.resort-map-canvas-host canvas{display:block;touch-action:none}
-.resort-map-labels{position:absolute;inset:0;pointer-events:none;z-index:2}
-.rm-wing,.rm-room{position:absolute;left:0;top:0;visibility:hidden;pointer-events:auto;cursor:pointer;white-space:nowrap;font:inherit;will-change:transform}
-.rm-wing{display:grid;justify-items:center;gap:4px;padding:6px 10px 7px;border:1px solid rgba(242,200,121,.55);border-radius:12px;background:rgba(43,33,27,.82);color:#f3e9da;box-shadow:0 6px 18px rgba(0,0,0,.3);backdrop-filter:blur(4px)}
-.rm-wing:hover,.rm-wing:focus-visible{border-color:#f2c879;background:rgba(43,33,27,.95);outline:none}
-.rm-wing-name{display:flex;align-items:baseline;gap:6px}.rm-wing-name b{font-family:var(--font-display,Georgia,serif);font-size:16px;font-weight:600;color:#fff}.rm-wing-name small{font-size:11px;color:#d8c7ad}
-.rm-needs{display:flex;gap:6px;flex-wrap:nowrap}.rm-needs>span{display:inline-flex;align-items:center;gap:3px;padding:2px 7px 2px 4px;border-radius:999px;font-size:11px;font-weight:700}.rm-needs svg{width:13px;height:13px}
-.rm-wing-mini{display:block;padding:3px 10px;border-radius:999px;font-family:var(--font-display,Georgia,serif);font-size:13px;color:#fff}
-.rm-room{display:inline-flex;align-items:center;gap:5px;padding:3px 9px 3px 5px;border:1.5px solid rgba(255,255,255,.9);border-radius:999px;font-size:12px;font-weight:700;box-shadow:0 3px 10px rgba(0,0,0,.28)}
-.rm-room svg{width:15px;height:15px}.rm-room bdi{font-size:13px}
-.rm-room-status{font-size:10px;font-weight:600;opacity:.85}
-.rm-room:hover,.rm-room:focus-visible{border-color:#f2c879;outline:none;z-index:3}
-.rm-room-open{border-color:#c49a52;box-shadow:0 0 0 3px rgba(196,154,82,.45),0 3px 10px rgba(0,0,0,.28);z-index:3}
-.rm-room-dim{opacity:.35}
-.resort-map-bar{position:absolute;z-index:4;left:14px;top:14px;display:flex;align-items:center;gap:10px;max-width:calc(100% - 28px);padding:7px 12px;border-radius:12px;background:rgba(43,33,27,.82);color:#f3e9da;font-size:13px;backdrop-filter:blur(6px)}
-.rm-crumb{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#d8c7ad}.rm-crumb b{color:#fff;font-weight:700}
-.rm-back{display:inline-flex;align-items:center;gap:4px;height:28px;padding:0 10px 0 6px;border:0;border-radius:8px;background:#c49a52;color:#1d150f;font:inherit;font-weight:700;cursor:pointer}.rm-back svg{width:16px;height:16px}.rm-back:focus-visible{outline:2px solid #fff;outline-offset:2px}
-.resort-map-hint{position:absolute;z-index:4;left:14px;bottom:14px;display:flex;align-items:center;gap:6px;margin:0;padding:6px 10px;border-radius:10px;background:rgba(43,33,27,.72);color:#f3e9da;font-size:12px}.resort-map-hint svg{width:15px;height:15px}
-.resort-map-loading{position:absolute;z-index:5;inset:0;display:flex;align-items:center;justify-content:center;gap:10px;background:#2b211b;color:#f3e9da;font-size:14px}.resort-map-loading svg{width:22px;height:22px}
+/* ───────── Live Board · Map view (resort-map-view.tsx): 2D street-map first, 3D per wing ───────── */
+/* Surfaces are the design-system Card (stage = inset + media tone, side panel = inset). Only map overlays live here. */
+.board-view-switch button{display:inline-flex;align-items:center;gap:var(--space-half);white-space:nowrap}.board-view-switch svg{width:16px;height:16px}
+.resort-map{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:var(--space-2);padding:var(--space-2);border-top:1px solid var(--neutral-100)}
+@media (max-width:1100px){.resort-map{grid-template-columns:minmax(0,1fr)}}
+.resort-map-stage{--rm-sea:#03344f;--rm-sand:#9b7766;--rm-ink:#2b211b;position:relative;height:clamp(520px,72vh,820px);overflow:hidden;isolation:isolate;background:var(--rm-sand)}
+/* overlay chrome on the map: dark glass, one radius per role */
+.rm-hint,.rm-bar,.rm-loading{color:#f3e9da;font-size:12px}
+.rm-hint{position:absolute;z-index:6;left:var(--space-2);bottom:var(--space-2);display:flex;align-items:center;gap:var(--space-half);max-width:calc(100% - 96px);margin:0;padding:var(--space-half) var(--space-1);border-radius:var(--radius-control);background:rgb(43 33 27 / .72);backdrop-filter:blur(4px)}.rm-hint svg{width:16px;height:16px;flex:none}
+.rm-zoom{position:absolute;z-index:6;right:var(--space-2);bottom:var(--space-2);display:grid;gap:var(--space-1)}
+/* 2D */
+.rm2d{position:absolute;inset:0;overflow:hidden;cursor:grab;touch-action:none;user-select:none;transition:opacity 320ms var(--ease),transform 480ms var(--ease)}
+.rm2d:active{cursor:grabbing}
+.rm2d-under{opacity:0;transform:scale(1.04);pointer-events:none}
+.rm2d-layer{position:absolute;left:0;top:0;transform-origin:0 0;will-change:transform}
+.rm2d-layer::before{content:"";position:absolute;z-index:-1;left:-400%;right:-400%;top:-400%;height:calc(400% + 14.25%);background:var(--rm-sea)}
+.rm2d-layer img,.rm2d-layer svg{position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none}
+.rm2d-layer svg{pointer-events:none}
+.rm2d-hull{fill:transparent;stroke:transparent;stroke-width:1.2;vector-effect:non-scaling-stroke;pointer-events:all;cursor:pointer;transition:fill 160ms var(--ease),stroke 160ms var(--ease)}
+.rm2d-hull-on{fill:rgb(242 200 121 / .18);stroke:#f2c879;stroke-width:2}
+.rm-pin{position:absolute;z-index:3;display:grid;justify-items:center;gap:var(--space-half);padding:var(--space-1);border:1px solid rgb(242 200 121 / .5);border-radius:var(--radius-control);background:rgb(43 33 27 / .84);color:#f3e9da;font:inherit;white-space:nowrap;cursor:pointer;transform:translate(-50%,-50%);backdrop-filter:blur(4px);box-shadow:0 4px 14px rgb(0 0 0 / .28);transition:border-color 160ms var(--ease),background 160ms var(--ease)}
+.rm-pin b{font-family:var(--font-display,Georgia,serif);font-size:15px;font-weight:600;color:#fff;line-height:1}
+.rm-pin:hover,.rm-pin-on,.rm-pin:focus-visible{border-color:#f2c879;background:rgb(43 33 27 / .96);outline:none;z-index:4}
+.rm-pin-tag{display:inline-flex;align-items:center;gap:var(--space-half);padding:2px var(--space-1) 2px var(--space-half);border-radius:var(--radius-pill);background:rgb(255 255 255 / .12);font-size:11px;font-weight:700}
+.rm-pin-tag svg{width:13px;height:13px}
+.rm-pin-sos{border-color:var(--error-500);animation:rm-sos 1.2s ease-in-out infinite}
+.rm-tag-sos{background:var(--error-600,#c0392b);color:#fff}
+/* room chips: 2D (positioned by left/top) and 3D (positioned by transform each frame) */
+.rm-chip{position:absolute;z-index:3;display:inline-flex;align-items:center;gap:var(--space-half);padding:2px var(--space-1) 2px var(--space-half);border:1.5px solid rgb(255 255 255 / .9);border-radius:var(--radius-pill);font:inherit;font-size:12px;font-weight:700;white-space:nowrap;cursor:pointer;box-shadow:0 3px 10px rgb(0 0 0 / .28)}
+.rm-chip svg{width:15px;height:15px}
+.rm2d .rm-chip{transform:translate(-50%,-50%)}
+.rm3d-labels .rm-chip{left:0;top:0;visibility:hidden;pointer-events:auto;will-change:transform}
+.rm-chip:hover,.rm-chip:focus-visible{border-color:#f2c879;outline:none;z-index:5}
+.rm-chip-open{border-color:#c49a52;box-shadow:0 0 0 3px rgb(196 154 82 / .45),0 3px 10px rgb(0 0 0 / .28);z-index:5}
+.rm-chip-sos{border-color:var(--error-500);animation:rm-sos 1.2s ease-in-out infinite}
+.rm-initials{display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 var(--space-half);border-radius:var(--radius-pill);background:#1f2a44;color:#fff;font-size:10px;font-weight:700;letter-spacing:.02em}
+.rm-dim{opacity:.35}
+/* 3D */
+.rm3d{position:absolute;inset:0;z-index:2;pointer-events:none}
+.rm3d>*{pointer-events:auto}
+.rm3d:not(.rm3d-on) .rm3d-canvas{pointer-events:none}
+.rm3d-canvas,.rm3d-labels{opacity:0;transition:opacity 420ms var(--ease)}
+.rm3d-on .rm3d-canvas,.rm3d-on .rm3d-labels{opacity:1}
+.rm3d-canvas{position:absolute;inset:0}.rm3d-canvas canvas{display:block;touch-action:none}
+.rm3d .rm3d-labels{position:absolute;inset:0;pointer-events:none;z-index:3}
+.rm-bar{position:absolute;z-index:6;left:var(--space-2);top:var(--space-2);display:flex;align-items:center;gap:var(--space-1);padding:var(--space-half) var(--space-1) var(--space-half) var(--space-half);border-radius:var(--radius-pill);background:rgb(43 33 27 / .84);font-size:14px;backdrop-filter:blur(4px)}
+.rm-bar b{font-family:var(--font-display,Georgia,serif);font-weight:600;color:#fff}
+.rm-loading{position:absolute;z-index:6;left:50%;top:50%;display:flex;align-items:center;gap:var(--space-1);margin:0;padding:var(--space-1) var(--space-2);border-radius:var(--radius-pill);background:rgb(43 33 27 / .88);font-size:13px;transform:translate(-50%,-50%);white-space:nowrap}
+.rm-loading svg{width:20px;height:20px}
 .rm-spin{animation:rm-spin 1s linear infinite}@keyframes rm-spin{to{transform:rotate(360deg)}}
-@media (prefers-reduced-motion:reduce){.rm-spin{animation:none}}
-.board-view-switch button{white-space:nowrap}
-.rm-room{gap:4px;padding:3px 8px 3px 4px}.rm-room-status{display:none}
-.rm-room:hover .rm-room-status,.rm-room:focus-visible .rm-room-status,.rm-room-open .rm-room-status{display:inline}
-.resort-map-legend{position:absolute;z-index:4;right:14px;bottom:14px;display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px;max-width:min(560px,60%);margin:0;padding:8px;list-style:none;border-radius:12px;background:rgba(43,33,27,.72)}
-.resort-map-legend li{display:inline-flex;align-items:center;gap:4px;padding:3px 8px 3px 5px;border-radius:999px;font-size:11px;font-weight:700}.resort-map-legend svg{width:14px;height:14px}
+@keyframes rm-sos{0%,100%{box-shadow:0 0 0 0 rgb(220 38 38 / .7),0 3px 10px rgb(0 0 0 / .3)}50%{box-shadow:0 0 0 10px rgb(220 38 38 / 0),0 3px 10px rgb(0 0 0 / .3)}}
+@media (prefers-reduced-motion:reduce){.rm-spin,.rm-pin-sos,.rm-chip-sos{animation:none}.rm2d,.rm3d{transition:none}}
+/* side panel (Card inset): everything the map leaves out */
+.rm-side{display:flex;flex-direction:column;gap:var(--space-2);max-height:clamp(520px,72vh,820px);overflow:auto;scrollbar-width:thin}
+.rm-side-head{display:grid;gap:var(--space-half)}
+.rm-side-head h3{font-family:var(--font-display,Georgia,serif);font-size:20px;font-weight:600;line-height:1.15}
+.rm-side-head p{color:var(--muted-foreground);font-size:12px}
+.rm-counts{display:flex;flex-wrap:wrap;gap:var(--space-1)}
+.rm-counts li,.rm-row-chips>span{display:inline-flex;align-items:center;gap:var(--space-half);font-size:12px}
+.rm-sec{display:grid;gap:var(--space-1)}
+.rm-sec h4{color:var(--muted-foreground);font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase}
+.rm-sec ul{display:grid;gap:var(--space-half)}
+.rm-row{display:flex;width:100%;align-items:center;gap:var(--space-1);padding:var(--space-1);border:0;border-radius:var(--radius-control);background:transparent;color:inherit;font:inherit;font-size:13px;text-align:start;cursor:pointer;transition:background 160ms var(--ease)}
+.rm-row:hover,.rm-row:focus-visible,.rm-row-on{background:var(--brass-50);outline:none}
+.rm-row:disabled{cursor:default;background:transparent}
+.rm-row small{min-width:0;margin-inline-start:auto;overflow:hidden;color:var(--muted-foreground);font-size:12px;text-overflow:ellipsis;white-space:nowrap}
+.rm-row-num{min-width:36px;font-weight:700}
+.rm-row-wing{display:grid;gap:var(--space-half)}
+.rm-row-title{display:flex;align-items:baseline;gap:var(--space-1)}.rm-row-title small{margin-inline-start:0}
+.rm-row-chips{display:flex;flex-wrap:wrap;gap:var(--space-1)}
+.rm-row-sos{background:var(--error-100);color:var(--error-800)}.rm-row-sos svg{width:18px;height:18px;flex:none}.rm-row-sos:hover{background:var(--error-100)}
+.rm-empty{display:flex;align-items:center;gap:var(--space-1);color:var(--muted-foreground);font-size:13px}.rm-empty svg{width:18px;height:18px;color:var(--success-600)}
+.rm-side>.ds-button,.rm-side>button:last-child{align-self:flex-start}
 /* ───────── Smart resort (event engine, sensors, wristbands, autopilot, assistant) · 2026-11-29 ───────── */
 .heading-tools,.welcome-tools{display:flex;align-items:center;gap:10px;align-self:start}
 .welcome-hero>.welcome-tools{position:relative;z-index:2}
@@ -1611,12 +1654,6 @@ img.staff-avatar-photo{display:block;border-radius:50%;object-fit:cover;backgrou
 .assistant-input{display:flex;gap:8px;padding:12px 20px 20px}
 .assistant-input input{flex:1;min-width:0;height:44px;padding:0 14px;border:1px solid var(--border);border-radius:999px;background:#fff;font-size:14px}
 @media (max-width:900px){.sos-banner{grid-template-columns:auto minmax(0,1fr)}.sos-actions{grid-column:1/-1;justify-content:flex-start}.assistant-trigger span{display:none}.assistant-trigger{width:44px;padding:0;justify-content:center}}
-.rm-staff{position:absolute;left:0;top:0;visibility:hidden;pointer-events:auto;cursor:pointer;display:inline-flex;align-items:center;gap:4px;padding:2px 8px 2px 3px;border:1.5px solid #fff;border-radius:999px;background:#1f2a44;color:#fff;font:inherit;font-size:11px;font-weight:700;white-space:nowrap;box-shadow:0 3px 10px rgba(0,0,0,.35);will-change:transform;z-index:4}
-.rm-staff svg{width:15px;height:15px}.rm-staff small{font-size:10px;font-weight:600;opacity:.85}
-.rm-staff-walking{background:#3b4a6b}.rm-staff-paused{background:#6b5a3b}
-.rm-staff-sos{background:var(--error-600,#c0392b);animation:rm-sos 1.2s ease-in-out infinite}
-@keyframes rm-sos{0%,100%{box-shadow:0 0 0 0 rgba(220,38,38,.7),0 3px 10px rgba(0,0,0,.35)}50%{box-shadow:0 0 0 10px rgba(220,38,38,0),0 3px 10px rgba(0,0,0,.35)}}
-@media (prefers-reduced-motion:reduce){.rm-staff-sos{animation:none}}
 
 /* ───────────────── Front Desk booking calendar (tape chart) ───────────────── */
 /* Quiet, full-width metrics and an unframed calendar workspace. */
