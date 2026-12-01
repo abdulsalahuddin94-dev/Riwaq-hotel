@@ -94,7 +94,7 @@ function RoomDrawerBody({ number }: { number: string }) {
       <dl className="fact-grid">
         <div><dt>Occupancy</dt><dd>{room.occupancy === "OCCUPIED" ? `Occupied${room.guest ? ` · ${room.guest}` : ""}` : "Vacant"}</dd></div>
         <div><dt>Housekeeping</dt><dd>{hkLabel[room.hk]}{room.pauseReason ? ` · ${room.pauseReason}` : ""}</dd></div>
-        <div><dt>Attendant</dt><dd>{room.attendant ? staffName(s, room.attendant) : "Unassigned"}</dd></div>
+        <div><dt>Housekeeper</dt><dd>{room.attendant ? staffName(s, room.attendant) : "Unassigned"}</dd></div>
         <div><dt>Started</dt><dd>{fmtTime(room.startedAt)}</dd></div>
         <div><dt>Finished</dt><dd>{fmtTime(room.completedAt)}</dd></div>
         <div><dt>Active time</dt><dd>{minutes === undefined ? "—" : `${fmtDuration(minutes)} (std ${stdMinutes(room)} min)`}</dd></div>
@@ -159,7 +159,7 @@ function RoomDrawerBody({ number }: { number: string }) {
         {isManager && !room.block ? (
           <SelectField
             className="drawer-assign"
-            aria-label="Assign attendant"
+            aria-label="Assign housekeeper"
             lead={<UserRoundCog aria-hidden="true" className="ds-lead" />}
             value={room.attendant ?? "none"}
             onChange={(v) => {

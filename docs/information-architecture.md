@@ -50,7 +50,7 @@ The board shows one **derived** display status (`RoomStatus`): `READY`, `AWAITIN
 | Guest request | `pending → acknowledged → completed` (or `cancelled` by reception) | Front Desk | Front Desk page, bell (reception), the room attendant's phone alerts |
 | Reservation | `expected → checked_in → checked_out` / `no_show` / `cancelled`; follow-ups and every change (dates, length, room, upgrade, check-in, check-out) kept in the booking's history | Front Desk | Front Desk calendar (`/app/front-desk`), `/app/reservations`, bell, room arrival on the board once a room is assigned today |
 | Availability | Derived per night and room type: rooms with no booking and no block, minus bookings with no room yet; a stay needs one room free every night | Calendar (derived) | Calendar header (free per night), Free tonight tile, Check availability dialog |
-| User | active / deactivated; PIN or temporary password shown once | Manager | `/app/users`, staff app sign-in |
+| User | active / deactivated; starting PIN (staff app, replaced by their own at first sign-in) or temporary password (dashboard) | Manager | `/app/users`, staff app sign-in |
 | Audit event | append-only | Every action | Event log dialog |
 
 ## 5. People and permissions

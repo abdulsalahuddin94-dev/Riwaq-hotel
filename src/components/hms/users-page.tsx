@@ -43,6 +43,8 @@ import { Card } from "@/components/ui/card";
  * There is no supervisor role: rooms are inspected by the AI photo check (owner, 2026-11-29).
  */
 const ROLE_ORDER: Role[] = ["ATTENDANT", "FRONT_DESK", "MANAGER"];
+/** Simple starting PIN for the staff app. Staff replace it with their own at their first sign-in. */
+const START_PIN = "0000";
 
 type RoleFilter = "all" | Role;
 type SecretInfo = {
@@ -88,7 +90,7 @@ function UsersContent() {
   const inactive = s.staff.filter((p) => p.active === false && ROLE_ORDER.includes(p.role)).length;
 
   const resetPin = (p: Staff) => {
-    const pin = hms.resetPin(p.id, actor);
+    const pin = hms.resetPin(p.id, actor, START_PIN);
     setPinFor({ name: p.name, role: p.role, secret: pin, isNew: false });
   };
   const toggleActive = (p: Staff) => {
@@ -153,85 +155,60 @@ function UsersContent() {
             }}
           />
         ) : (
-          <Card asChild variant="inset" padding="none"><div className="data-table users-table">
-            <div className="table-row table-header users-row">
-              <span>Name</span>
-              <span>Job</span>
-              <span>Shift</span>
-              <span>Wings</span>
-              <span>Signs in on</span>
-              <span>Status</span>
-              <span className="sr-only">Actions</span>
-            </div>
+          <ul className="users-grid">
             {list.map((p) => {
               const off = p.active === false;
+              const phone = signsInOnPhone(p.role);
               return (
-                <div className={cn("table-row users-row", off && "users-row-off")} key={p.id}>
-                  <span className="staff-cell">
-                    <StaffAvatar staff={p} className="users-avatar" />
-                    <span className="users-name">
-                      <b>{p.name}</b>
-                      {(p.email ?? p.phone) ? <small dir="ltr">{p.email ?? p.phone}</small> : null}
-                    </span>
-                  </span>
-                  <span>{roleLabel[p.role]}</span>
-                  <span>{p.shift ?? "—"}</span>
-                  <span>
-                    {p.role === "ATTENDANT" ? "By assignment" : "—"}
-                  </span>
-                  <span className="users-where">
-                    {signsInOnPhone(p.role) ? (
-                      <>
-                        <Smartphone aria-hidden="true" /> Staff app
-                      </>
-                    ) : (
-                      <>
-                        <Monitor aria-hidden="true" /> Dashboard
-                      </>
-                    )}
-                  </span>
-                  <span
-                    className={cn("users-status", off ? "users-status-off" : "users-status-on")}
-                  >
-                    {off ? <UserX aria-hidden="true" /> : <CheckCircle2 aria-hidden="true" />}{" "}
-                    {off ? "Deactivated" : "Active"}
-                  </span>
-                  <span className="users-actions">
-                    <Button
-                      variant="hmsGhost"
-                      size="hmsIcon"
-                      aria-label={`Edit ${p.name}`}
-                      title="Edit"
-                      onClick={() => setEditing(p)}
-                    >
-                      <Pencil aria-hidden="true" />
-                    </Button>
-                    {signsInOnPhone(p.role) && !off ? (
-                      <Button
-                        variant="hmsGhost"
-                        size="hmsIcon"
-                        aria-label={`Reset PIN for ${p.name}`}
-                        title="Reset PIN"
-                        onClick={() => resetPin(p)}
-                      >
-                        <KeyRound aria-hidden="true" />
-                      </Button>
-                    ) : null}
-                    <Button
-                      variant="hmsGhost"
-                      size="hmsIcon"
-                      aria-label={off ? `Reactivate ${p.name}` : `Deactivate ${p.name}`}
-                      title={off ? "Reactivate" : "Deactivate"}
-                      disabled={p.id === actor}
-                      onClick={() => toggleActive(p)}
-                    >
-                      {off ? <UserCheck aria-hidden="true" /> : <UserX aria-hidden="true" />}
-                    </Button>
-                  </span>
-                </div>
+                <li key={p.id}>
+                  <Card variant="inset" className={cn("user-card", off && "user-card-off")}>
+                    <div className="user-card-head">
+                      <StaffAvatar staff={p} className="user-card-avatar" />
+                      <span className="users-name">
+                        <b>{p.name}</b>
+                        <small>{roleLabel[p.role]}</small>
+                      </span>
+                    </div>
+                    <ul className="user-card-facts">
+                      <li>
+                        {phone ? <Smartphone aria-hidden="true" /> : <Monitor aria-hidden="true" />}
+                        {phone ? "Staff app" : "Dashboard"} · {p.shift ?? "Morning"} shift
+                      </li>
+                      {(p.email ?? p.phone) ? (
+                        <li dir="ltr" className="user-card-contact">{p.email ?? p.phone}</li>
+                      ) : null}
+                    </ul>
+                    <div className="user-card-foot">
+                      <span className={cn("users-status", off ? "users-status-off" : p.pinTemp ? "users-status-wait" : "users-status-on")}>
+                        {off ? <UserX aria-hidden="true" /> : p.pinTemp ? <KeyRound aria-hidden="true" /> : <CheckCircle2 aria-hidden="true" />}
+                        {off ? "Deactivated" : p.pinTemp ? "Chooses PIN at first sign-in" : "Active"}
+                      </span>
+                      <span className="users-actions">
+                        <Button variant="hmsGhost" size="hmsIcon" aria-label={`Edit ${p.name}`} title="Edit" onClick={() => setEditing(p)}>
+                          <Pencil aria-hidden="true" />
+                        </Button>
+                        {phone && !off ? (
+                          <Button variant="hmsGhost" size="hmsIcon" aria-label={`Reset PIN for ${p.name}`} title="Reset PIN" onClick={() => resetPin(p)}>
+                            <KeyRound aria-hidden="true" />
+                          </Button>
+                        ) : null}
+                        <Button
+                          variant="hmsGhost"
+                          size="hmsIcon"
+                          aria-label={off ? `Reactivate ${p.name}` : `Deactivate ${p.name}`}
+                          title={off ? "Reactivate" : "Deactivate"}
+                          disabled={p.id === actor}
+                          onClick={() => toggleActive(p)}
+                        >
+                          {off ? <UserCheck aria-hidden="true" /> : <UserX aria-hidden="true" />}
+                        </Button>
+                      </span>
+                    </div>
+                  </Card>
+                </li>
               );
             })}
-          </div></Card>
+          </ul>
         )}
       </section></Card>
       <UserDialog
@@ -290,6 +267,7 @@ function UserForm({
   const [phone, setPhone] = useState(user?.phone ?? "");
   const [email, setEmail] = useState(user?.email ?? "");
   const [photo, setPhoto] = useState<string | undefined>(user?.photo);
+  const [startPin, setStartPin] = useState(START_PIN);
   const onPhone = signsInOnPhone(role);
   const [error, setError] = useState<string | null>(null);
 
@@ -297,6 +275,7 @@ function UserForm({
     event.preventDefault();
     const clean = name.trim().replace(/\s+/g, " ");
     if (clean.split(" ").length < 2) return setError("Enter first and last name.");
+    if (!user && onPhone && !/^\d{4}$/.test(startPin)) return setError("The starting PIN is 4 digits, e.g. 0000 or 1234.");
     if (!onPhone && !/^\S+@\S+\.\S+$/.test(email.trim()))
       return setError("Enter a work email; they use it to sign in to the dashboard.");
     const dup = s.staff.find(
@@ -317,7 +296,7 @@ function UserForm({
       toast.success(`${clean} updated`, { duration: 2500 });
       onClose();
     } else {
-      const { secret } = hms.addStaff(fields, actor);
+      const { secret } = hms.addStaff(fields, actor, startPin);
       onClose();
       onCreated(clean, role, secret, fields.email);
     }
@@ -330,7 +309,7 @@ function UserForm({
         <DialogDescription>
           {user
             ? "Changes show on the staff app and this dashboard right away."
-            : "Housekeeping signs in on the staff app with a 4-digit PIN. Front office and managers sign in here with their email."}
+            : "Housekeepers sign in on the staff app with a simple starting PIN and choose their own at their first sign-in. Front office and managers sign in here with their email."}
         </DialogDescription>
       </DialogHeader>
       <form className="form-grid form-grid-2" onSubmit={submit} noValidate>
@@ -402,6 +381,24 @@ function UserForm({
             />
           </label>
         )}
+        {onPhone && !user ? (
+          <label className="span-2">
+            Starting PIN
+            <TextField
+              value={startPin}
+              onChange={(e) => {
+                setStartPin(e.target.value.replace(/\D/g, "").slice(0, 4));
+                setError(null);
+              }}
+              inputMode="numeric"
+              maxLength={4}
+              dir="ltr"
+              className="users-start-pin"
+              aria-describedby="start-pin-hint"
+            />
+            <small id="start-pin-hint" className="field-hint">4 digits, e.g. 0000 or 1234. They choose their own PIN the first time they sign in.</small>
+          </label>
+        ) : null}
         <fieldset className="span-2 users-fieldset">
           <legend>Shift</legend>
           <div className="segmented segmented-inline" role="radiogroup" aria-label="Shift">
@@ -454,11 +451,11 @@ function PinDialog({ info, onClose }: { info: SecretInfo | null; onClose: () => 
           <>
             <DialogHeader>
               <DialogTitle>
-                {info.isNew ? `${info.name} is ready to sign in` : `New PIN for ${info.name}`}
+                {info.isNew ? `${info.name} is ready to sign in` : `PIN reset for ${info.name}`}
               </DialogTitle>
               <DialogDescription>
                 {phone
-                  ? "Give this PIN to them in person. It is shown only once; you can reset it later."
+                  ? "Tell them this starting PIN. The first time they sign in on the staff app, they choose their own 4-digit PIN."
                   : "Give them this temporary password in person. They change it the first time they sign in. It is shown only once."}
               </DialogDescription>
             </DialogHeader>
@@ -477,7 +474,7 @@ function PinDialog({ info, onClose }: { info: SecretInfo | null; onClose: () => 
               {phone ? <Smartphone aria-hidden="true" /> : <Monitor aria-hidden="true" />}
               {phone ? (
                 <>
-                  On the staff app: <b>{roleLabel[info.role]}</b> → their photo → this PIN.
+                  <span>On the staff app: <b>{roleLabel[info.role]}</b> → their photo → this PIN → their own new PIN.</span>
                 </>
               ) : (
                 <>

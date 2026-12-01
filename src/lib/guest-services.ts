@@ -65,12 +65,12 @@ export const ITEMS: ServiceItem[] = [
   { id: "bathrobe", category: "housekeeping", name: "Bathrobe", blurb: "Waffle cotton", icon: "checkroom", pricing: { kind: "paid", price: 120 }, max: 2 },
   { id: "clean_now", category: "housekeeping", name: "Clean my room now", blurb: "We're out, come in", icon: "cleaning_services", pricing: { kind: "included" }, max: 1 },
   // In-room dining
-  { id: "machboos", category: "dining", name: "Chicken machboos", blurb: "Spiced rice, roast chicken", icon: "rice_bowl", pricing: { kind: "paid", price: 85 }, max: 6 },
-  { id: "club", category: "dining", name: "Club sandwich", blurb: "With fries", icon: "lunch_dining", pricing: { kind: "paid", price: 55 }, max: 6 },
-  { id: "fruit", category: "dining", name: "Fruit platter", blurb: "Seasonal, cut fresh", icon: "nutrition", pricing: { kind: "paid", price: 45 }, max: 4 },
-  { id: "coffee", category: "dining", name: "Arabic coffee & dates", blurb: "For two", icon: "coffee", pricing: { kind: "paid", price: 30 }, max: 4 },
-  { id: "karak", category: "dining", name: "Karak tea", blurb: "Spiced milk tea", icon: "emoji_food_beverage", pricing: { kind: "paid", price: 15 }, max: 6 },
-  { id: "juice", category: "dining", name: "Fresh orange juice", blurb: "Pressed to order", icon: "local_bar", pricing: { kind: "paid", price: 25 }, max: 6 },
+  { id: "machboos", category: "dining", name: "Chicken machboos", blurb: "Spiced rice, roast chicken", icon: "rice_bowl", pricing: { kind: "included" }, max: 6 },
+  { id: "club", category: "dining", name: "Club sandwich", blurb: "With fries", icon: "lunch_dining", pricing: { kind: "included" }, max: 6 },
+  { id: "fruit", category: "dining", name: "Fruit platter", blurb: "Seasonal, cut fresh", icon: "nutrition", pricing: { kind: "included" }, max: 4 },
+  { id: "coffee", category: "dining", name: "Arabic coffee & dates", blurb: "For two", icon: "coffee", pricing: { kind: "included" }, max: 4 },
+  { id: "karak", category: "dining", name: "Karak tea", blurb: "Spiced milk tea", icon: "emoji_food_beverage", pricing: { kind: "included" }, max: 6 },
+  { id: "juice", category: "dining", name: "Fresh orange juice", blurb: "Pressed to order", icon: "local_bar", pricing: { kind: "included" }, max: 6 },
   // Repairs (the housekeeper calls maintenance)
   { id: "ac", category: "repairs", name: "AC not cooling", blurb: "Too warm or noisy", icon: "mode_fan", pricing: { kind: "included" }, max: 1 },
   { id: "tv", category: "repairs", name: "TV or remote", blurb: "No picture, remote dead", icon: "tv", pricing: { kind: "included" }, max: 1 },

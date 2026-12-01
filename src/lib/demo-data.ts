@@ -55,6 +55,8 @@ export type Staff = {
   /** Dashboard sign-in (manager, front office). */
   email?: string | undefined;
   pin?: string | undefined;
+  /** The PIN is still the starting one the manager gave; the staff app asks them to choose their own at sign-in. */
+  pinTemp?: boolean | undefined;
   /** Small square portrait (data URL, ~160px) used on the staff sign-in face grid. Unset → illustrated avatar. */
   photo?: string | undefined;
   active?: boolean | undefined;
@@ -380,7 +382,7 @@ export const STAFF_APP_ROLES: Role[] = ["ATTENDANT", "ENGINEER"];
 export const signsInOnPhone = (role: Role) => STAFF_APP_ROLES.includes(role);
 
 export const roleLabel: Record<Role, string> = {
-  ATTENDANT: "Room Attendant",
+  ATTENDANT: "Housekeeper",
   MANAGER: "Operations Manager",
   FRONT_DESK: "Front Office",
   ENGINEER: "Engineer",
@@ -1108,7 +1110,7 @@ function seedReservations(rooms: Room[]): Reservation[] {
 }
 
 function seedRequests(rooms: Room[]): GuestRequest[] {
-  // The delivered dinner below is already on its room's bill.
+  // The delivered bathrobe below is already on its room's bill (in-room food is included, so it never is).
   const occ = rooms.filter((r) => r.occupancy === "OCCUPIED" && !r.block);
   const dinner = occ[19 % Math.max(1, occ.length)];
   // Two of the guest-page requests land on the demo attendant's own rooms, so her phone shows them.
@@ -1116,8 +1118,7 @@ function seedRequests(rooms: Room[]): GuestRequest[] {
   const qrRoom = (i: number, fallback: number) => hers[i] ?? pick(fallback);
   if (dinner)
     dinner.extras = [
-      { requestId: "GR-099", label: "Chicken machboos", qty: 1, amount: 85, at: DEMO_START - 70 },
-      { requestId: "GR-099", label: "Fresh orange juice", qty: 2, amount: 50, at: DEMO_START - 70 },
+      { requestId: "GR-099", label: "Bathrobe", qty: 1, amount: 120, at: DEMO_START - 84 },
     ];
   const occupied = rooms.filter((r) => r.occupancy === "OCCUPIED" && !r.block);
   const pick = (i: number) => occupied[i % Math.max(1, occupied.length)]?.number ?? "214";
@@ -1131,6 +1132,8 @@ function seedRequests(rooms: Room[]): GuestRequest[] {
     // From the in-room QR page, item by item (same catalogue as the guest page).
     { id: "GR-101", room: qrRoom(0, 13), type: "towels", category: "housekeeping", items: [{ itemId: "towels", qty: 2 }, { itemId: "water", qty: 2 }], note: "", requestedAt: DEMO_START - 22, requestedBy: GUEST_QR_ID, status: "pending", assignedTo: sup(qrRoom(0, 13)), source: "guest" },
     { id: "GR-100", room: qrRoom(1, 16), type: "dining", category: "dining", items: [{ itemId: "karak", qty: 2 }], note: "", requestedAt: DEMO_START - 12, requestedBy: GUEST_QR_ID, status: "acknowledged", assignedTo: sup(qrRoom(1, 16)), acknowledgedAt: DEMO_START - 6, source: "guest" },
-    { id: "GR-099", room: pick(19), type: "dining", category: "dining", items: [{ itemId: "machboos", qty: 1 }, { itemId: "juice", qty: 2 }], note: "", requestedAt: DEMO_START - 95, requestedBy: GUEST_QR_ID, status: "completed", assignedTo: sup(pick(19)), acknowledgedAt: DEMO_START - 88, completedAt: DEMO_START - 70, source: "guest" },
+    { id: "GR-099", room: pick(19), type: "amenities", category: "housekeeping", items: [{ itemId: "bathrobe", qty: 1 }], note: "", requestedAt: DEMO_START - 95, requestedBy: GUEST_QR_ID, status: "completed", assignedTo: sup(pick(19)), acknowledgedAt: DEMO_START - 91, completedAt: DEMO_START - 84, source: "guest" },
+    { id: "GR-098", room: pick(7), type: "towels", category: "housekeeping", items: [{ itemId: "towels", qty: 2 }, { itemId: "water", qty: 2 }], note: "", requestedAt: DEMO_START - 130, requestedBy: GUEST_QR_ID, status: "completed", assignedTo: sup(pick(7)), acknowledgedAt: DEMO_START - 127, completedAt: DEMO_START - 121, source: "guest" },
+    { id: "GR-097", room: pick(4), type: "dining", category: "dining", items: [{ itemId: "karak", qty: 2 }, { itemId: "fruit", qty: 1 }], note: "", requestedAt: DEMO_START - 160, requestedBy: GUEST_QR_ID, status: "completed", assignedTo: sup(pick(4)), acknowledgedAt: DEMO_START - 155, completedAt: DEMO_START - 138, source: "guest" },
   ];
 }

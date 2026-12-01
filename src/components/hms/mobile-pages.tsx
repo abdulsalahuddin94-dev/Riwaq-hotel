@@ -219,6 +219,9 @@ export function MobileLoginPage() {
   const [role, setRole] = useState<ShiftRole | null>(null);
   const [who, setWho] = useState<string | null>(null);
   const [pin, setPin] = useState("");
+  // A new person signs in with the manager's starting PIN, then chooses their own (owner, 2026-12-01).
+  const [stage, setStage] = useState<"enter" | "new" | "confirm">("enter");
+  const [firstPin, setFirstPin] = useState("");
   const people = s.staff.filter((p) => p.active !== false && p.role === role);
   const person = s.staff.find((p) => p.id === who);
   const hello = greeting(demoNow(s));
@@ -227,8 +230,31 @@ export function MobileLoginPage() {
     const next = (pin + d).slice(0, 4);
     setPin(next);
     if (next.length === 4 && person) {
-      if (person.pin && next !== person.pin) {
+      if (stage === "new") {
+        if (person.pin && next === person.pin) {
+          toast.error(t("Pick a PIN that isn't the starting one", "اختر رقمًا غير الرقم المبدئي"), { duration: 3000 });
+          setPin("");
+          return;
+        }
+        setFirstPin(next);
+        setStage("confirm");
+        setPin("");
+        return;
+      }
+      if (stage === "confirm") {
+        if (next !== firstPin) {
+          toast.error(t("The two PINs didn't match. Choose again.", "الرقمان غير متطابقين. اختر مرة أخرى."), { duration: 3000 });
+          setStage("new");
+          setPin("");
+          return;
+        }
+        hms.setOwnPin(person.id, next);
+      } else if (person.pin && next !== person.pin) {
         toast.error(t("Wrong PIN. Try again or ask your manager.", "الرقم السري غير صحيح. حاول مرة أخرى أو اسأل المدير."), { duration: 3000 });
+        setPin("");
+        return;
+      } else if (person.pinTemp) {
+        setStage("new");
         setPin("");
         return;
       }
@@ -238,7 +264,11 @@ export function MobileLoginPage() {
       void navigate({ to: mobilePersonaHome[persona] });
     }
   };
-  const back = () => (who ? setWho(null) : setRole(null));
+  const back = () => {
+    setStage("enter");
+    if (who) setWho(null);
+    else setRole(null);
+  };
   return (
     <MobileShell title={t("Shift sign-in", "تسجيل الدخول للوردية")} bare>
       <div className={cn("m-login", person && "m-login-pin")}>
@@ -273,7 +303,7 @@ export function MobileLoginPage() {
               <h2>{t("Tap your photo", "اضغط على صورتك")}</h2>
               <div className="m-face-grid">
                 {people.map((p) => (
-                  <button type="button" key={p.id} onClick={() => { setWho(p.id); setPin(""); }}>
+                  <button type="button" key={p.id} onClick={() => { setWho(p.id); setPin(""); setStage("enter"); }}>
                     <StaffAvatar staff={p} />
                     <b>{tr.first(p.name)}</b>
                   </button>
@@ -283,12 +313,20 @@ export function MobileLoginPage() {
           ) : (
             <div className="pin-pad">
               <div className="pin-person"><StaffAvatar staff={person} className="pin-avatar" /><div><h2>{tr.person(person.name)}</h2><p>{tr.role(person.role)}</p></div><ShieldCheck aria-hidden="true" /></div>
-              <h3>{t("Welcome back", "أهلًا بعودتك")}</h3>
-              <p>{t("Enter your 4-digit PIN", "أدخل الرقم السري من 4 أرقام")}</p>
+              <h3>{stage === "enter" ? t("Welcome back", "أهلًا بعودتك") : t("Choose your own PIN", "اختر رقمك السري")}</h3>
+              <p>
+                {stage === "enter"
+                  ? person.pinTemp
+                    ? t("Enter the starting PIN your manager gave you", "أدخل الرقم المبدئي الذي أعطاك إياه المدير")
+                    : t("Enter your 4-digit PIN", "أدخل الرقم السري من 4 أرقام")
+                  : stage === "new"
+                    ? t("4 digits only you know", "4 أرقام تعرفها أنت فقط")
+                    : t("Enter it again", "أدخله مرة أخرى")}
+              </p>
               <div className="pin-dots" aria-live="polite" aria-label={t(`${pin.length} of 4 digits`, `${pin.length} من 4 أرقام`)}>{[0, 1, 2, 3].map((i) => <i key={i} className={cn(i < pin.length && "on")}>{i < pin.length ? "•" : ""}</i>)}</div>
               <div className="pin-keys" dir="ltr">
                 {["1", "2", "3", "4", "5", "6", "7", "8", "9"].map((d, i) => <Button variant="hmsGhost" type="button" key={d} aria-label={d} onClick={() => press(d)}><span>{d}</span><small aria-hidden="true">{["", "ABC", "DEF", "GHI", "JKL", "MNO", "PQRS", "TUV", "WXYZ"][i]}</small></Button>)}
-                <Button variant="hmsGhost" type="button" onClick={() => setWho(null)} aria-label={t("Switch person", "تغيير الموظف")} title={t("Switch person", "تغيير الموظف")}><CircleUserRound aria-hidden="true" /></Button>
+                <Button variant="hmsGhost" type="button" onClick={() => { setWho(null); setStage("enter"); }} aria-label={t("Switch person", "تغيير الموظف")} title={t("Switch person", "تغيير الموظف")}><CircleUserRound aria-hidden="true" /></Button>
                 <Button variant="hmsGhost" type="button" onClick={() => press("0")}>0</Button>
                 <Button variant="hmsGhost" type="button" onClick={() => setPin((p) => p.slice(0, -1))} aria-label={t("Delete", "مسح")} title={t("Delete", "مسح")}><Delete aria-hidden="true" /></Button>
               </div>
