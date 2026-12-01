@@ -1459,30 +1459,28 @@ img.staff-avatar-photo{display:block;border-radius:50%;object-fit:cover;backgrou
 .user-avatar-img{width:100%;height:100%;border-radius:50%;object-fit:cover}.user-avatar:has(.user-avatar-img){overflow:hidden;padding:0}
 .floor-total{margin-inline-start:6px;color:var(--neutral-500);font-size:12px;font-weight:500}
 
-/* ───────── Live Board · Map view (resort-map-view.tsx): the 3D resort is the main view ───────── */
-/* Wing buttons above the map, the wing drawer beside it, nothing over the model but the room being looked at.
-   Surfaces are the design-system Card (stage = inset + media tone, wing drawer = inset). Overlays on the map are
-   light glass pills that match the page (white, hairline border, soft shadow), one radius per role. */
-.resort-map{display:grid;gap:var(--space-2);padding:var(--space-2);border-top:1px solid var(--neutral-100)}
-/* wing buttons: one per wing, name + work left (icon + words) */
-.rm-wingbar{display:flex;flex-wrap:wrap;gap:var(--space-1)}
-.rm-wingbtn{display:inline-flex;align-items:center;gap:var(--space-1);min-height:40px;padding:var(--space-half) var(--space-half) var(--space-half) var(--space-2);border:1px solid var(--border);border-radius:var(--radius-pill);background:var(--card);color:var(--foreground);font:inherit;font-size:13px;cursor:pointer;transition:border-color 160ms var(--ease),background 160ms var(--ease)}
-.rm-wingbtn:hover,.rm-wingbtn:focus-visible{border-color:var(--brass-400);outline:none}
-.rm-wingbtn-on{border-color:var(--neutral-900);background:var(--neutral-900);color:#fff}
-.rm-wingbtn-on:hover,.rm-wingbtn-on:focus-visible{border-color:var(--neutral-900)}
+/* ───────── Live Board · Map view (resort-map-view.tsx): the 3D resort fills the Map card ───────── */
+/* The model takes most of the screen. Wing buttons (top) and the wing drawer (right) float over it as light glass
+   (--glass-* tokens, Card tone="glass"), so the picture stays visible behind them. The stage is the design-system
+   Card (inset + media tone). Overlays are light glass pills that match the page, one radius per role. */
+.resort-map{display:grid;padding:var(--space-2);border-top:1px solid var(--neutral-100)}
+/* wing buttons: one glass pill per wing, name + work left (icon + words), over the top of the map */
+.rm-wingbar{position:absolute;z-index:7;top:var(--space-2);left:var(--space-2);right:var(--space-2);display:flex;flex-wrap:wrap;gap:var(--space-1);pointer-events:none}
+.rm-wingbtn{pointer-events:auto;display:inline-flex;align-items:center;gap:var(--space-1);min-height:40px;padding:var(--space-half) var(--space-half) var(--space-half) var(--space-2);border:1px solid var(--glass-border);border-radius:var(--radius-pill);background:var(--glass-bg);-webkit-backdrop-filter:blur(var(--glass-blur)) saturate(1.3);backdrop-filter:blur(var(--glass-blur)) saturate(1.3);color:var(--foreground);font:inherit;font-size:13px;cursor:pointer;box-shadow:0 2px 10px rgb(20 35 63 / .12);transition:border-color 160ms var(--ease),background 160ms var(--ease)}
+.rm-wingbtn:hover,.rm-wingbtn:focus-visible{border-color:var(--brass-400);background:rgb(255 255 255 / .9);outline:none}
+.rm-wingbtn-on,.rm-wingbtn-on:hover,.rm-wingbtn-on:focus-visible{border-color:transparent;background:rgb(18 24 38 / .82);color:#fff}
 .rm-wingbtn-name{font-weight:600;white-space:nowrap}
 .rm-wingbtn-meta{padding-inline-end:var(--space-1);opacity:.75;white-space:nowrap}
 .rm-wingbtn-sos{border-color:var(--error-500)}
-/* map + wing drawer */
-.resort-map-body{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--space-2)}
-.resort-map-body-open{grid-template-columns:minmax(0,1fr) 340px}
-@media (max-width:1000px){.resort-map-body-open{grid-template-columns:minmax(0,1fr)}}
-.resort-map-stage{position:relative;height:clamp(520px,74vh,880px);overflow:hidden;isolation:isolate;background:var(--neutral-100)}
-.rm-drawer{display:flex;flex-direction:column;gap:var(--space-2);height:clamp(520px,74vh,880px);overflow:auto;scrollbar-width:thin;animation:rm-drawer-in 220ms var(--ease)}
+/* the stage: as tall as the screen allows */
+.resort-map-stage{position:relative;height:clamp(560px,calc(100vh - 120px),1100px);overflow:hidden;isolation:isolate;background:var(--neutral-100)}
+/* wing drawer: glass panel over the right of the map, below the wing buttons */
+.rm-drawer{position:absolute;z-index:7;top:calc(40px + var(--space-2) * 2);right:var(--space-2);bottom:var(--space-2);width:min(340px,calc(100% - var(--space-2) * 2));display:flex;flex-direction:column;gap:var(--space-2);overflow:auto;scrollbar-width:thin;animation:rm-drawer-in 220ms var(--ease)}
 @keyframes rm-drawer-in{from{opacity:0;transform:translateX(16px)}to{opacity:1;transform:none}}
 .rm-drawer-head{display:flex;align-items:flex-start;justify-content:space-between;gap:var(--space-1)}
 .rm-drawer-head h3{font-family:var(--font-display,Georgia,serif);font-size:20px;font-weight:600;line-height:1.15}
-.rm-drawer-head p{margin-top:var(--space-half);color:var(--muted-foreground);font-size:12px}
+.rm-drawer-head p{margin-top:var(--space-half);color:var(--neutral-700);font-size:12px}
+.rm-drawer .rm-row small{color:var(--neutral-700)}
 .rm-rooms{display:grid;gap:var(--space-half)}
 .rm-chip-word{font-weight:600;opacity:.85}
 .board-view-switch button{display:inline-flex;align-items:center;gap:var(--space-half);white-space:nowrap}.board-view-switch svg{width:16px;height:16px}
@@ -1490,9 +1488,10 @@ img.staff-avatar-photo{display:block;border-radius:50%;object-fit:cover;backgrou
 .rm-hint{left:var(--space-2);bottom:var(--space-2);gap:var(--space-half);max-width:calc(100% - 96px);padding:var(--space-half) var(--space-2) var(--space-half) var(--space-1);color:var(--muted-foreground);font-size:12px;transition:opacity 200ms var(--ease)}
 .rm-hint svg{width:16px;height:16px;flex:none}
 .rm-hint-quiet{opacity:0}
-.rm-loading{left:50%;top:var(--space-2);gap:var(--space-1);padding:var(--space-1) var(--space-2);font-size:13px;transform:translateX(-50%);white-space:nowrap}
+.rm-loading{left:50%;top:calc(40px + var(--space-2) * 2);gap:var(--space-1);padding:var(--space-1) var(--space-2);font-size:13px;transform:translateX(-50%);white-space:nowrap}
 .rm-loading svg{width:20px;height:20px}
-.rm-zoom{position:absolute;z-index:6;right:var(--space-2);bottom:var(--space-2);display:grid;gap:var(--space-1)}
+.rm-zoom{position:absolute;z-index:6;right:var(--space-2);bottom:var(--space-2);display:grid;gap:var(--space-1);transition:right 220ms var(--ease)}
+.resort-map-open .rm-zoom{right:calc(min(340px,100% - var(--space-2) * 2) + var(--space-2) * 2)}
 /* the 3D stage: poster (first frame) until the live model draws, then a cross-fade */
 .rm3d{position:absolute;inset:0}
 .rm-poster{position:absolute;inset:0;z-index:2;width:100%;height:100%;object-fit:cover;pointer-events:none;transition:opacity 500ms var(--ease)}
@@ -1521,7 +1520,7 @@ img.staff-avatar-photo{display:block;border-radius:50%;object-fit:cover;backgrou
 .rm-sec h4{color:var(--muted-foreground);font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase}
 .rm-sec ul{display:grid;gap:var(--space-half)}
 .rm-row{display:flex;width:100%;align-items:center;gap:var(--space-1);padding:var(--space-1);border:0;border-radius:var(--radius-control);background:transparent;color:inherit;font:inherit;font-size:13px;text-align:start;cursor:pointer;transition:background 160ms var(--ease)}
-.rm-row:hover,.rm-row:focus-visible,.rm-row-on{background:var(--brass-50);outline:none}
+.rm-row:hover,.rm-row:focus-visible,.rm-row-on{background:rgb(255 255 255 / .85);box-shadow:inset 0 0 0 1px var(--brass-300);outline:none}
 .rm-row:disabled{cursor:default;background:transparent}
 .rm-row small{min-width:0;margin-inline-start:auto;overflow:hidden;color:var(--muted-foreground);font-size:12px;text-overflow:ellipsis;white-space:nowrap}
 .rm-row-num{min-width:36px;font-weight:700}
@@ -2021,6 +2020,11 @@ button.tc-day:focus-visible{outline:2px solid var(--md-sky);outline-offset:-2px}
   --card-shadow:0 1px 2px rgb(20 35 63 / .03),0 2px 6px rgb(20 35 63 / .03); /* owner-approved level, 2026-12-01: barely there, the border does the work */
   --card-padding:var(--space-2);
   --card-gap:var(--space-2);
+  /* Glass: controls floating over a live picture (Card tone="glass", map wing buttons) */
+  --glass-bg:rgb(255 255 255 / .74);
+  --glass-border:rgb(255 255 255 / .7);
+  --glass-blur:14px;
+  --glass-shadow:0 8px 32px rgb(20 35 63 / .16); /* lifts a glass panel off a busy picture */
   /* Legacy names, kept so older rules land on the same scale. Do not use in new code. */
   --r-2xl:var(--radius-card);--r-xl:var(--radius-card);--r-lg:var(--radius-inset);--r-md:var(--radius-control);--r-sm:var(--radius-control);
   --lift-1:var(--card-shadow);
@@ -2035,6 +2039,7 @@ button.tc-day:focus-visible{outline:2px solid var(--md-sky);outline-offset:-2px}
 .ds-card.ds-card[data-pad="sm"]{padding:var(--space-1)}
 .ds-card.ds-card[data-pad="lg"]{padding:var(--space-3)}
 .ds-card.ds-card[data-tone="media"]{--card-border-color:transparent}
+.ds-card.ds-card[data-tone="glass"]{--card-border-color:var(--glass-border);box-shadow:var(--glass-shadow);background:var(--glass-bg);-webkit-backdrop-filter:blur(var(--glass-blur)) saturate(1.3);backdrop-filter:blur(var(--glass-blur)) saturate(1.3)}
 .ds-card-header{display:grid;gap:var(--space-half);padding:var(--card-padding);border-bottom:var(--card-border-width) solid var(--card-border-color)}
 .ds-card-title{margin:0;font-size:var(--fs-h3);line-height:1.4}
 .ds-card-description{margin:0;color:var(--muted-foreground);font-size:var(--fs-caption)}

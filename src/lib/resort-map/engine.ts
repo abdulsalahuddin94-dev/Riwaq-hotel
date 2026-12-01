@@ -22,6 +22,7 @@ import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer
 import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
 import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
 import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
+import { ShaderPass } from "three/examples/jsm/postprocessing/ShaderPass.js";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 
 export const MODEL_URL = "/models/resort_map.glb";
@@ -50,7 +51,7 @@ type RoomRec = {
 type WingRec = { no: number; node: THREE.Object3D; info: WingInfo; rooms: RoomRec[]; spots: THREE.Vector3[]; hulls: [number, number][][]; outline: THREE.Group };
 
 const DEG = Math.PI / 180;
-const HOME_TILT = 56 * DEG;
+const HOME_TILT = 22 * DEG; // near top-down, north up: every wing and the walkways between them read at once
 const BRASS = new THREE.Color("#e0b060");
 
 /** Procedural ripple normal map (tileable sum of sines), so the water needs no external texture. */
@@ -73,6 +74,8 @@ function waterNormalTexture(size = 256) {
   }
   const tex = new THREE.DataTexture(data, size, size, THREE.RGBAFormat);
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  // mipmaps + anisotropy: without them the far sea shimmers in diagonal stripes (moiré)
+  tex.magFilter = THREE.LinearFilter; tex.minFilter = THREE.LinearMipmapLinearFilter; tex.generateMipmaps = true; tex.anisotropy = 8;
   tex.needsUpdate = true;
   return tex;
 }
@@ -120,8 +123,61 @@ function clusters(list: RoomRec[], eps = 20) {
   return out;
 }
 
+/* ───────────── realism: calmer colours, ground grain, a light grade ─────────────
+   The Blender colours were tuned for a stylised look (lime grass, toy-bright leaves, flat sand). These nudges keep
+   the model as it is and move it toward photographed daylight. */
+const GRASS = new THREE.Color(0.56, 0.62, 0.42), HEDGE = new THREE.Color(0.46, 0.56, 0.38), LEAVES = new THREE.Color(0.8, 0.84, 0.72);
+function realism(m: THREE.MeshStandardMaterial) {
+  if (!m.color) return;
+  if (m.name === "Grass") { m.color.copy(GRASS); groundGrain(m, 0.5); }
+  else if (m.name === "Hedge") m.color.copy(HEDGE);
+  else if (m.name === "palm_leaves") m.color.multiply(LEAVES);
+  else if (m.name === "TreeLeaf" || m.name === "Olive") m.color.setRGB(0.2, 0.27, 0.13); // were near-black blots from above
+  else if (/Card$/.test(m.name)) m.color.setScalar(1.2); // foliage cards: lift the dark leaf texture to daylight
+  else if (m.name === "Sand") groundGrain(m, 1);
+  else if (/^Play/.test(m.name)) m.color.lerp(new THREE.Color(0.5, 0.45, 0.4), 0.35); // playground primaries read as toys
+  // every tint loses a little saturation; textures keep theirs
+  const hsl = { h: 0, s: 0, l: 0 };
+  m.color.getHSL(hsl); m.color.setHSL(hsl.h, hsl.s * 0.82, hsl.l);
+  if (m.roughness !== undefined && m.roughness < 0.5 && m.metalness < 0.5 && !/Glass|Water/.test(m.name)) m.roughness = 0.5;
+}
+/** Breaks up large flat ground (sand, lawns) with world-space grain and patches, so it stops reading as one flat colour. */
+function groundGrain(m: THREE.MeshStandardMaterial, k: number) {
+  m.userData["grain"] = k;
+  m.onBeforeCompile = (sh) => {
+    sh.vertexShader = sh.vertexShader
+      .replace("#include <common>", "#include <common>\nvarying vec2 vGrain;")
+      .replace("#include <project_vertex>", "#include <project_vertex>\nvGrain = (modelMatrix * vec4(transformed, 1.0)).xz;");
+    sh.fragmentShader = sh.fragmentShader
+      .replace("#include <common>", `#include <common>
+varying vec2 vGrain;
+float gHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float gNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(gHash(i), gHash(i + vec2(1, 0)), f.x), mix(gHash(i + vec2(0, 1)), gHash(i + vec2(1, 1)), f.x), f.y); }`)
+      .replace("#include <map_fragment>", `#include <map_fragment>
+{ float patches = gNoise(vGrain * 0.025) * 0.6 + gNoise(vGrain * 0.09) * 0.4;
+  float fine = gNoise(vGrain * 1.7) * 0.6 + gNoise(vGrain * 6.0) * 0.4;
+  diffuseColor.rgb *= 1.0 + ${k.toFixed(2)} * ((patches - 0.5) * 0.22 + (fine - 0.5) * 0.12); }`);
+  };
+  m.customProgramCacheKey = () => "grain" + k;
+}
+/** Last pass, in display space: a touch of contrast, slightly less saturation, a soft vignette. */
+const GradeShader = {
+  uniforms: { tDiffuse: { value: null } },
+  vertexShader: "varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
+  fragmentShader: `uniform sampler2D tDiffuse; varying vec2 vUv;
+void main() {
+  vec4 c = texture2D(tDiffuse, vUv);
+  float l = dot(c.rgb, vec3(0.2126, 0.7152, 0.0722));
+  c.rgb = mix(vec3(l), c.rgb, 0.9);
+  c.rgb = (c.rgb - 0.5) * 1.06 + 0.5;
+  vec2 d = vUv - 0.5;
+  c.rgb *= 1.0 - 0.22 * smoothstep(0.35, 0.85, length(d * vec2(1.0, 0.8)));
+  gl_FragColor = vec4(clamp(c.rgb, 0.0, 1.0), c.a);
+}`,
+};
+
 type Tween = { done?: (() => void) | undefined; arc: number; t0: number; ms: number; q0: THREE.Vector3; q1: THREE.Vector3; r0: number; r1: number; p0: number; p1: number; a0: number; a1: number };
-type Fade = { t0: number; groups: { meshes: THREE.Mesh[]; from: number; to: number }[] };
 
 class ResortMapEngine {
   renderer: THREE.WebGLRenderer;
@@ -130,12 +186,11 @@ class ResortMapEngine {
   controls: OrbitControls;
   composer: EffectComposer;
   bloom: UnrealBloomPass;
-  sun = new THREE.DirectionalLight("#ffa35a", 3.6);
+  sun = new THREE.DirectionalLight("#ffe2bd", 3.2);
   waterNormals = waterNormalTexture();
   poolNormals: THREE.Texture;
   seaMat: THREE.MeshPhysicalMaterial;
   poolMat: THREE.MeshPhysicalMaterial;
-  surroundings: THREE.Mesh[] = [];
   root: THREE.Group | null = null;
   wings = new Map<number, WingRec>();
   rooms = new Map<string, RoomRec>();
@@ -150,7 +205,10 @@ class ResortMapEngine {
   W = 800; H = 600;
   home = { pos: new THREE.Vector3(), target: new THREE.Vector3(0, 0, -20) };
   tween: Tween | null = null;
-  fade: Fade | null = null;
+  /** pixels on the right covered by the wing drawer: the picture is shifted left by half of it, so its centre
+   *  sits in the middle of what is still visible (eased in frame()) */
+  inset = 0;
+  insetTo = 0;
   focus: WingRec | null = null;
   hoverWing: WingRec | null = null;
   hoverRoom: RoomRec | null = null;
@@ -164,8 +222,9 @@ class ResortMapEngine {
   constructor() {
     const r = (this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" }));
     r.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
-    r.toneMapping = THREE.ACESFilmicToneMapping;
-    r.toneMappingExposure = 0.95;
+    // AgX: filmic roll-off without ACES's oversaturated, plastic look
+    r.toneMapping = THREE.AgXToneMapping;
+    r.toneMappingExposure = 1.15;
     r.shadowMap.enabled = true;
     r.shadowMap.type = THREE.PCFSoftShadowMap;
     r.shadowMap.autoUpdate = false; // static scene: shadow map is rendered on demand
@@ -173,7 +232,7 @@ class ResortMapEngine {
     r.domElement.setAttribute("aria-hidden", "true");
 
     const { scene, camera, sun } = this;
-    scene.fog = new THREE.Fog("#e2b48a", 420, 1600);
+    scene.fog = new THREE.Fog("#d8c6ad", 380, 1700); // light dusty haze (aerial perspective) toward the horizon
     this.home.pos.setFromSpherical(new THREE.Spherical(470, 30 * DEG, 0.543)).add(this.home.target); // near top-down: rooms never hide behind each other
     camera.position.copy(this.home.pos);
     this.controls = new OrbitControls(camera, r.domElement);
@@ -190,11 +249,11 @@ class ResortMapEngine {
     sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.4; sun.shadow.radius = 4;
     scene.add(sun, sun.target);
     this.aimSun(0.2);
-    scene.add(new THREE.HemisphereLight("#c9b6d8", "#7a5232", 0.3));
+    scene.add(new THREE.HemisphereLight("#cfe0ef", "#9a7a58", 0.35)); // sky blue from above, warm sand bounce from below
 
     this.waterNormals.repeat.set(1 / 9, 1 / 9);
     this.seaMat = new THREE.MeshPhysicalMaterial({ color: "#1b5f70", roughness: 0.05, ior: 1.333, envMapIntensity: 1.3,
-      normalMap: this.waterNormals, normalScale: new THREE.Vector2(0.45, 0.45), clearcoat: 0.7, clearcoatRoughness: 0.06 });
+      normalMap: this.waterNormals, normalScale: new THREE.Vector2(0.28, 0.28), clearcoat: 0.7, clearcoatRoughness: 0.06 });
     this.poolNormals = this.waterNormals.clone(); this.poolNormals.repeat.set(1 / 3, 1 / 3);
     this.poolMat = new THREE.MeshPhysicalMaterial({ color: "#3aa8b8", roughness: 0.04, envMapIntensity: 1.1,
       normalMap: this.poolNormals, normalScale: new THREE.Vector2(0.2, 0.2), clearcoat: 0.8, clearcoatRoughness: 0.05 });
@@ -203,12 +262,11 @@ class ResortMapEngine {
     const uv = ocean.geometry.attributes["uv"]!.array as Float32Array;
     ocean.geometry.setAttribute("uv", new THREE.BufferAttribute(uv.map((v, i) => v * (i % 2 ? 2000 : 4000)), 2));
     ocean.receiveShadow = true; scene.add(ocean);
-    this.surroundings.push(ocean);
-    const sandMat = new THREE.MeshStandardMaterial({ color: "#c9a984", roughness: 1 });
+    const sandMat = new THREE.MeshStandardMaterial({ color: "#c8ab86", roughness: 1 });
+    groundGrain(sandMat, 1);
     for (const [w, d, x, z] of [[4000, 1900, 0, 1066], [1900, 270, -1072, -19], [1900, 270, 1072, -19]] as const) {
       const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), sandMat);
       m.rotation.x = -Math.PI / 2; m.position.set(x, -0.05, z); m.receiveShadow = true; scene.add(m);
-      this.surroundings.push(m);
     }
 
     new RGBELoader().load(SKY_URL, (hdr) => {
@@ -223,21 +281,24 @@ class ResortMapEngine {
         if (l > best) { best = l; bx = x; by = y; }
       }
       const phi = (bx / width - 0.5) * Math.PI * 2;
-      const elev = THREE.MathUtils.clamp(Math.abs(by / height - 0.5) * Math.PI, 0.12, 0.35);
+      // a higher afternoon sun than the sky's own: shorter, crisper shadows read as daylight, not a stage set
+      const elev = THREE.MathUtils.clamp(Math.abs(by / height - 0.5) * Math.PI, 0.55, 0.75);
       scene.environmentRotation.y = scene.backgroundRotation.y = phi - SUN_AZ;
       scene.environment = hdr; scene.background = hdr;
-      scene.environmentIntensity = 0.45; scene.backgroundIntensity = 0.9;
+      scene.environmentIntensity = 0.7; scene.backgroundIntensity = 0.95;
       this.aimSun(elev);
       r.shadowMap.needsUpdate = true;
     });
 
-    this.composer = new EffectComposer(r);
+    // multisampled (MSAA) half-float target: the composer otherwise renders without antialiasing (jagged roof edges)
+    this.composer = new EffectComposer(r, new THREE.WebGLRenderTarget(800, 600, { type: THREE.HalfFloatType, samples: 4 }));
     this.composer.addPass(new RenderPass(scene, camera));
     // no screen-space AO: the baked AO from Blender already shades corners, and GTAO cost the most per frame
     // soft glow only on the brightest highlights (sun glints, lanterns): reads as a real lens
-    this.bloom = new UnrealBloomPass(new THREE.Vector2(800, 600), 0.22, 0.6, 0.92);
+    this.bloom = new UnrealBloomPass(new THREE.Vector2(800, 600), 0.12, 0.5, 0.95);
     this.composer.addPass(this.bloom);
     this.composer.addPass(new OutputPass());
+    this.composer.addPass(new ShaderPass(GradeShader)); // gentle contrast, a touch less saturation, soft vignette
 
     const el = r.domElement;
     el.addEventListener("pointermove", (e) => { if (e.pointerType === "mouse") this.lastMove = e; });
@@ -247,8 +308,8 @@ class ResortMapEngine {
       if (!this.downAt || Math.hypot(e.clientX - this.downAt[0], e.clientY - this.downAt[1]) > (e.pointerType === "mouse" ? 5 : 12)) return;
       const room = this.pick(e);
       if (!room) return;
-      if (!this.focus) this.focusWing(room.wing);
-      else if (room.wing === this.focus.no) this.cb?.onRoom(room.num);
+      if (!this.focus || room.wing !== this.focus.no) this.focusWing(room.wing);
+      else this.cb?.onRoom(room.num);
     });
 
     this.ready = this.load();
@@ -278,8 +339,10 @@ class ResortMapEngine {
       if (name === "Water_Sea" || name === "Water_Lagoon") { mesh.material = this.seaMat; mesh.receiveShadow = true; return; }
       if (name === "Water_Pool") { mesh.material = this.poolMat; mesh.receiveShadow = true; return; }
       for (const m of mats) {
-        if (m.name.endsWith("Card")) { m.transparent = false; m.alphaTest = 0.45; m.side = THREE.DoubleSide; }
-        if (m.name === "LampGlow") m.emissiveIntensity = 7;
+        realism(m);
+        // alpha-to-coverage on the multisampled target: soft leaf edges instead of black jagged fringes
+        if (m.name.endsWith("Card")) { m.transparent = false; m.alphaTest = 0.45; m.alphaToCoverage = true; m.side = THREE.DoubleSide; }
+        if (m.name === "LampGlow") m.emissiveIntensity = 2.5; // daylight: lamps glow softly instead of white specks
         if (m.map) m.map.anisotropy = 8;
       }
       mesh.castShadow = !/Ground|Hardscape/.test(mesh.name);
@@ -291,7 +354,6 @@ class ResortMapEngine {
 
     // everything that is not a wing collapses into a few merged meshes per material (thousands of draw calls → dozens)
     const DECOR = /^(Palms|Trees|StreetLamp|Bollard|Car_|Dhow|Beach_Furniture)/;
-    // ground, paths, water, boardwalks stay solid when a wing is focused, so the walkways between its rooms show
     const BASE = /^(Ground|Water_|Hardscape|Lagoon_Boardwalks|Oasis_Courtyards|Sea_Jetties)/;
     const baseGroup = new THREE.Group(); baseGroup.userData["base"] = true;
     for (const m of this.mergeByMaterial(staticNodes.filter((n) => BASE.test(n.name)))) baseGroup.add(m);
@@ -383,7 +445,8 @@ class ResortMapEngine {
     for (const [mat, b] of buckets) {
       const merged = mergeGeometries(b.geos, false);
       if (!merged) continue;
-      const own = mat.clone(); // own copy, so one group can fade without touching the others
+      const own = mat.clone(); // own copy per group (vertex colours switched on below)
+      if (mat.userData["grain"]) groundGrain(own as THREE.MeshStandardMaterial, mat.userData["grain"]);
       if (!/^Water_/.test(mat.name) && mat !== this.seaMat && mat !== this.poolMat) own.vertexColors = true; // baked AO
       const mesh = new THREE.Mesh(merged, own);
       mesh.castShadow = b.cast && mat !== this.seaMat && mat !== this.poolMat;
@@ -444,7 +507,7 @@ class ResortMapEngine {
     if (!this.container) return;
     const w = Math.max(1, this.container.clientWidth), h = Math.max(1, this.container.clientHeight);
     this.W = w; this.H = h;
-    this.camera.aspect = w / h; this.camera.updateProjectionMatrix();
+    this.camera.aspect = w / h; this.applyInset();
     this.renderer.setSize(w, h, false);
     this.renderer.domElement.style.width = w + "px"; this.renderer.domElement.style.height = h + "px";
     this.composer.setSize(w, h);
@@ -463,16 +526,30 @@ class ResortMapEngine {
     const box = new THREE.Box3(new THREE.Vector3(b.minX, 0, b.minZ), new THREE.Vector3(b.maxX, 6, b.maxZ));
     const c = box.getCenter(new THREE.Vector3()).setY(0);
     const phi = HOME_TILT, theta = 0;
-    const radius = this.fitRadius(c, phi, theta, box, 0.96, true);
+    const radius = this.fitRadius(c, phi, theta, box, 1.05, true);
     this.home.target.copy(c);
     this.home.pos.setFromSpherical(new THREE.Spherical(radius, phi, theta)).add(c);
-    if (this.fade) this.stepFade(performance.now() + 10_000);
     this.tween = null; this.controls.enabled = true; this.focus = null;
     for (const x of this.wings.values()) x.outline.visible = false;
     this.controls.target.copy(c);
     this.camera.position.copy(this.home.pos);
     this.camera.lookAt(c);
     this.renderer.shadowMap.needsUpdate = true;
+  }
+  /** The wing drawer covers `px` on the right: ease the picture left by half of it. Set before focusWing so the
+   *  wing is framed inside the visible part. */
+  setInset(px: number) { this.insetTo = Math.max(0, Math.round(px)); if (!this.container) this.inset = this.insetTo; }
+  private applyInset() {
+    const s = this.inset / 2;
+    if (s > 0.5) this.camera.setViewOffset(this.W, this.H, s, 0, this.W, this.H);
+    else this.camera.clearViewOffset();
+    this.camera.updateProjectionMatrix();
+  }
+  private stepInset() {
+    if (this.inset === this.insetTo) return;
+    const d = this.insetTo - this.inset;
+    this.inset = Math.abs(d) < 1 ? this.insetTo : this.inset + d * 0.16;
+    this.applyInset();
   }
   /** zoom toward / away from the current target (buttons) */
   zoomBy(f: number) {
@@ -528,20 +605,18 @@ class ResortMapEngine {
     if (w === this.focus && !force) return;
     this.glowWing(this.hoverWing, 0); this.hoverWing = null;
     this.focus = w;
-    this.fadeFor(w);
-    for (const x of this.wings.values()) x.outline.visible = !w;
+    for (const x of this.wings.values()) x.outline.visible = false;
     if (w) {
       const box = new THREE.Box3().setFromObject(w.node);
       const c = box.getCenter(new THREE.Vector3()); c.y = Math.max(0, box.min.y);
-      const s0 = new THREE.Spherical().setFromVector3(this.camera.position.clone().sub(this.controls.target));
-      const theta = s0.theta + 25 * DEG, phi = 46 * DEG; // tilt in from the flat map, a small turn keeps north roughly up
+      const theta = 20 * DEG, phi = 46 * DEG; // tilt in from the overview; a small fixed turn keeps north roughly up
       this.flyOrbit(c, this.fitRadius(c, phi, theta, box), phi, theta);
     } else this.flyTo(this.home.pos.clone(), this.home.target.clone(), 1600);
     this.cb?.onWing(w?.no ?? null);
   }
 
   /** Fly to just in front of one room, looking at its facade (the model's rooms face their local -Z), then call
-   *  done(). Focuses the room's wing too, so the rest of the resort fades as in focusWing(). */
+   *  done(). Focuses the room's wing too. The rest of the resort always stays fully drawn. */
   focusRoom(num: string, done?: () => void) {
     const room = this.rooms.get(num);
     if (!room) { done?.(); return; }
@@ -549,7 +624,6 @@ class ResortMapEngine {
     if (w !== this.focus) {
       this.glowWing(this.hoverWing, 0); this.hoverWing = null;
       this.focus = w;
-      this.fadeFor(w);
       for (const x of this.wings.values()) x.outline.visible = false;
       this.cb?.onWing(w?.no ?? null);
     }
@@ -590,13 +664,16 @@ class ResortMapEngine {
     const pts: THREE.Vector3[] = [];
     for (const x of [box.min.x, box.max.x]) for (const y of [box.min.y, box.max.y]) for (const z of [box.min.z, box.max.z]) pts.push(new THREE.Vector3(x, y, z));
     const cam = this.camera.clone();
+    cam.clearViewOffset();
+    // only the part of the canvas left of the wing drawer counts as visible
+    const xs = this.W / Math.max(1, this.W - this.insetTo);
     const v = new THREE.Vector3();
     const fits = (r: number) => {
       cam.position.setFromSpherical(new THREE.Spherical(r, phi, theta)).add(target);
       cam.lookAt(target); cam.updateMatrixWorld();
       for (const p of pts) {
         v.copy(p).project(cam);
-        if (v.z > 1 || (!heightOnly && Math.abs(v.x) > fill) || Math.abs(v.y) > fill * 0.92) return false;
+        if (v.z > 1 || (!heightOnly && Math.abs(v.x) * xs > fill) || Math.abs(v.y) > fill * 0.92) return false;
       }
       return true;
     };
@@ -605,45 +682,13 @@ class ResortMapEngine {
     return hi;
   }
 
-  // ------------------------------------------------------------------ fade the surroundings of a focused wing
-  private fadeFor(w: WingRec | null) {
-    if (!this.root) return;
-    const GHOST = 0.1;
-    const meshesOf = (root: THREE.Object3D) => { const out: THREE.Mesh[] = []; root.traverse((o) => { if ((o as THREE.Mesh).isMesh && !o.userData["room"]) out.push(o as THREE.Mesh); }); return out; };
-    const groups: Fade["groups"] = [];
-    for (const n of this.root.children)
-      groups.push({ meshes: meshesOf(n), from: 1, to: !w || n === w.node || n.userData["base"] || (n.userData["wing"] && n.userData["wing"] === w.no) ? 1 : GHOST });
-    groups.push({ meshes: this.surroundings, from: 1, to: w ? GHOST : 1 });
-    for (const g of groups) {
-      g.from = g.meshes.length ? (g.meshes[0]!.material as THREE.Material).opacity : 1;
-      for (const o of g.meshes) o.castShadow = g.to === 1 ? (o.userData["castDefault"] ?? o.castShadow) : false;
-    }
-    this.fade = { t0: performance.now(), groups };
-    this.renderer.shadowMap.needsUpdate = true;
-  }
-  private stepFade(now: number) {
-    const f = this.fade;
-    if (!f) return;
-    const t = Math.min(1, (now - f.t0) / 700), e = t * t * (3 - 2 * t);
-    for (const g of f.groups) if (g.from !== g.to) {
-      const v = g.from + (g.to - g.from) * e;
-      for (const o of g.meshes) {
-        const m = o.material as THREE.Material, ghost = v < 0.999;
-        if (m.transparent !== ghost || m.depthWrite === ghost) { m.transparent = ghost; m.depthWrite = !ghost; m.needsUpdate = true; }
-        m.opacity = v; o.renderOrder = ghost ? 2 : 0;
-      }
-    }
-    if (t >= 1) this.fade = null;
-  }
-
   // ------------------------------------------------------------------ picking
   private pick(e: PointerEvent) {
     if (!this.root) return null;
     const rect = this.renderer.domElement.getBoundingClientRect();
     const ndc = new THREE.Vector2(((e.clientX - rect.left) / rect.width) * 2 - 1, -((e.clientY - rect.top) / rect.height) * 2 + 1);
     const ray = new THREE.Raycaster(); ray.setFromCamera(ndc, this.camera);
-    const vis = this.focus ? this.pickables.filter((o) => this.rooms.get(o.userData["room"])?.wing === this.focus!.no) : this.pickables;
-    const hit = ray.intersectObjects(vis, false)[0];
+    const hit = ray.intersectObjects(this.pickables, false)[0];
     return hit ? this.rooms.get(hit.object.userData["room"]) ?? null : null;
   }
   private handleHover() {
@@ -657,9 +702,9 @@ class ResortMapEngine {
 
   private frame(now: number) {
     const dt = this.clock.getDelta();
-    if (this.paused && !this.tween) return;
+    if (this.paused && !this.tween && this.inset === this.insetTo) return;
     this.waterNormals.offset.x += dt * 0.012; this.waterNormals.offset.y += dt * 0.007; this.poolNormals.offset.x -= dt * 0.02;
-    this.stepTween(now); this.stepFade(now); this.handleHover();
+    this.stepTween(now); this.stepInset(); this.handleHover();
     this.controls.update();
     this.composer.render();
     this.cb?.onFrame();
