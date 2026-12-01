@@ -259,7 +259,7 @@ function BoardContent() {
             </section></Card>
           ) : null}
           {view === "map" ? (
-            <ResortMapView s={s} onOpen={openRoom} isMatch={isMatch} openRoom={openRoomNumber} />
+            <ResortMapView s={s} onOpen={(n) => openRoom(n, { overlay: "clear" })} isMatch={isMatch} openRoom={openRoomNumber} />
           ) : matches === 0 ? (
             <EmptyState title="No rooms match these filters" action="Clear filters" onAction={clear} />
           ) : (
