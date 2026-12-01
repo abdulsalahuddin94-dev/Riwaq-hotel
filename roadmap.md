@@ -1,4 +1,6 @@
-# Roadmap — Riwaq demo
+# Roadmap — Marsa Dhahab demo
+
+- [x] Apply owner-approved Marsa Dhahab-only branding and verify desktop/mobile labels and export attribution
 
 - [x] Show staff portraits in the Housekeeper progress table and the Assign columns
 

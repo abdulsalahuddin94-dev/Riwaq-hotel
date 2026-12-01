@@ -90,10 +90,10 @@ export type InspectionPoint = {
 
 /** Rooms are inspected by the AI photo check (`by: AI_INSPECTOR_ID`), not by a supervisor. */
 export const AI_INSPECTOR_ID = "ai";
-export const AI_INSPECTOR_NAME = "Riwaq Vision";
+export const AI_INSPECTOR_NAME = "Ai Vision";
 /** The AI that builds and rebalances the daily assignment (autopilot). */
 export const AI_PLANNER_ID = "autopilot";
-export const AI_PLANNER_NAME = "Riwaq Autopilot";
+export const AI_PLANNER_NAME = "Ai Autopilot";
 /** In-room sensors (presence, minibar trays) and the guest's in-room QR page write events as these actors. */
 export const SENSOR_ID = "sensor";
 export const GUEST_QR_ID = "guest";

@@ -37,7 +37,7 @@ spacing: 4px base; panels pad 20–26px; desktop gutter 28px; mobile gutter 16px
 components: [now-strip, readiness-ribbon, arrivals-timeline, room-tile, status-chip, heritage-notice, m-meter, user-menu, fd-tile]
 ---
 
-# Riwaq — Design
+# Marsa Dhahab — Design
 
 ## Overview
 Operate mode. A calm, warm console that lets the work lead. One signature move: the riwaq arch, used as the brand mark and as the heritage marker. Everything else is restraint.
@@ -48,7 +48,7 @@ Operate mode. A calm, warm console that lets the work lead. One signature move: 
 **Staff app:** Committed shell: deep basalt-brown sidebar (`shell`) with sand type and a brass active marker; content sits on warm plaster with white surfaces. Brass is the single accent (primary buttons, focus, selection). Status colours are functional only and always paired with an icon and a label.
 
 ## Typography
-System sans for UI, tabular numbers wherever a count or time appears. Cormorant Garamond only for the hotel name and the RIWAQ credit. The hotel («مرسى ذهب · Marsa Dhahab», since 2026-11-18) is the front brand. Desktop uses Inter and Material Symbols Rounded; Riwaq is "Powered by Riwaq Systems". Thmanyah for Arabic, loaded from the user's machine via `local()`.
+System sans for UI, tabular numbers wherever a count or time appears. Cormorant Garamond only for the hotel name. The hotel («مرسى ذهب · Marsa Dhahab», since 2026-11-18) is the front brand. Desktop uses Inter and Material Symbols Rounded; Marsa Dhahab is the sole visible system brand; no vendor credit (owner-confirmed PD-05, 2026-12-01). AI labels are “Ask Ai”, “Ai Vision” and “Ai Autopilot”. Thmanyah for Arabic, loaded from the user's machine via `local()`.
 
 ## Layout
 Front Desk reception uses four side-by-side, equal-height cards with fixed headers and independently scrolling bodies. Compact two-line rows keep guest details, statuses and actions readable. Empty cards stay visible; below 1250px use two columns and below 600px one.

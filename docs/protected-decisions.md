@@ -73,13 +73,13 @@ Example reply (Egyptian Arabic, the way Claude would answer @EmG38 or Abdul):
 - **If changed:** removing pictures hurts low-literacy staff; using pictures without words breaks accessibility.
 - **Where:** `src/components/hms/illustrations.tsx`, `room-hero.tsx`, mobile pages.
 
-## PD-05 · Hotel brand first: «مرسى ذهب · Marsa Dhahab», "Powered by RIWAQ SYSTEMS" small
-- **Decided:** 2026-11-12, hotel renamed 2026-11-18 (supersedes the Dar Al Majlis version, see "Superseded"). By @abdulsalahuddin94-dev. **Owner sign-off.**
-- **What:** Staff app and desktop (sign-in, sidebar, tab titles, exports) lead with the Marsa Dhahab hotel mark, @EmG38's dhow-and-sun emblem (`src/assets/marsa-dhahab-emblem.png`, orange and navy). Riwaq appears only as a small "Powered by RIWAQ SYSTEMS" credit (`PoweredByRiwaq`). The hotel is fictional; no real hotel's name or brand is used.
-- **Why:** Hotel staff should feel they are using their hotel's tool (white-label is how hotel software is sold). The owner chose Eman's hotel brand so both projects share one design system.
-- **Basis:** White-label practice in hospitality software; decision log rows of 2026-11-12 (PRs #10, #11) and 2026-11-18.
-- **If changed:** the product looks like a vendor demo, not the hotel's own app; using a real hotel's name is a legal risk.
-- **Where:** `src/components/hms/hotel-mark.tsx` (`HotelMark`, `HotelBadge`, `PoweredByRiwaq`), `property` in `src/lib/demo-data.ts`, `desktop-shell.tsx`, route titles.
+## PD-05 · Marsa Dhahab only: the hotel's own system
+- **Decided:** 2026-12-01 by @abdulsalahuddin94-dev after explicit confirmation; supersedes the 2026-11-18 hotel-first version with a vendor credit. **Owner sign-off.**
+- **What:** Staff app and desktop (sign-in, sidebar, browser titles, metadata and exports) show Marsa Dhahab as the sole system brand, using @EmG38's dhow-and-sun emblem. No Riwaq name or “Powered by” vendor credit is visible. AI tools are “Ask Ai”, “Ai Vision” and “Ai Autopilot”. The fictional hotel and front-end simulation remain unchanged.
+- **Why:** The owner wants to present the system as Marsa Dhahab's own, not another company's white-label product.
+- **Basis:** Owner explicitly answered “Yes, Marsa Dhahab only” after the prior decision and vendor-identity trade-off were explained.
+- **If changed:** Reintroducing a vendor brand contradicts the approved hotel-owned presentation. Simulated features must still be labelled honestly (PD-06).
+- **Where:** `hotel-mark.tsx`, `desktop-shell.tsx`, `mobile-pages.tsx`, `smart-panels.tsx`, AI display names in `demo-data.ts`, `reports-page.tsx`, route metadata.
 
 ## PD-06 · Front-end demo only: no backend, mock data in localStorage
 - **Decided:** 2026-11-10. By @abdulsalahuddin94-dev. **Owner sign-off.**

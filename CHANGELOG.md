@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-01 · Marsa Dhahab's own system · @abdulsalahuddin94-dev
+- **What:** Removed vendor credits from desktop sign-in, sidebar and staff app. Assistant now reads **Ask Ai**, inspection actor **Ai Vision**, assignment actor **Ai Autopilot**. Mobile browser titles, root/sign-in metadata, browser icon and PNG report attribution use Marsa Dhahab only.
+- **Why:** Owner wants the system presented as Marsa Dhahab's own, not a white-label supplier product.
+- **Decisions:** **Supersedes PD-05**, explicitly confirmed by the owner after the protected-decision explanation. Updated primary spec, protected decision, decision log, design docs, sitemap and IA. Internal storage/font identifiers and simulation labels remain unchanged; no data reset or backend added.
+- **PR:** — (PR/merge tooling unavailable in this sandbox; changes saved via the connected repository).
+
 ## 2026-12-01 · Portraits in the team rows · @abdulsalahuddin94-dev
 - **What:** The **Housekeeper progress** table on the Live Board and the **Assign** columns now show each person's portrait instead of the initials badge. Both use the existing design-system `StaffAvatar` (uploaded photo → sample portrait → illustrated SVG if the image fails), so the same face a person has on the Users page, the sidebar and the staff phone sign-in grid now appears in their row. The badge keeps its 32px round size, so row heights and the table grid are unchanged.
 - **Why:** Abdul: "add there photos" — the team member column was the one place in the dashboard that still showed letters instead of the person's picture.

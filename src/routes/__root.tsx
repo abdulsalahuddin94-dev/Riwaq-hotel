@@ -13,6 +13,7 @@ import { Toaster } from "@/components/ui/sonner";
 import { DemoChrome } from "@/components/hms/demo-chrome";
 
 import appCss from "../styles.css?url";
+import hotelEmblem from "@/assets/marsa-dhahab-emblem.png";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { loadLocalThmanyah } from "../lib/local-fonts";
 
@@ -84,13 +85,13 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { title: "Marsa Dhahab — Hotel Operations" },
       {
         name: "description",
-        content: "Marsa Dhahab hotel operations, powered by Riwaq Systems (رِواق).",
+        content: "Marsa Dhahab hotel operations.",
       },
-      { name: "author", content: "Riwaq Systems" },
+      { name: "author", content: "Marsa Dhahab" },
       { property: "og:title", content: "Marsa Dhahab — Hotel Operations" },
       {
         property: "og:description",
-        content: "Marsa Dhahab hotel operations, powered by Riwaq Systems (رِواق).",
+        content: "Marsa Dhahab hotel operations.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
@@ -100,7 +101,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         rel: "stylesheet",
         href: appCss,
       },
-      { rel: "icon", href: "/favicon.svg", type: "image/svg+xml" },
+      { rel: "icon", href: hotelEmblem, type: "image/png" },
     ],
   }),
   shellComponent: RootShell,

@@ -614,7 +614,7 @@ export function MorningBriefing() {
         <div>
           <h2>Today at Marsa Dhahab</h2>
           <p>
-            Morning briefing by Riwaq AI · written 07:00 · numbers live at {fmtTime(demoNow(s))}
+            Morning briefing by Ai · written 07:00 · numbers live at {fmtTime(demoNow(s))}
           </p>
         </div>
         <Button
@@ -845,9 +845,9 @@ export function AssistantButton({
         type="button"
         className={cn("assistant-trigger", onPhoto && "assistant-trigger-photo")}
         onClick={() => setOpen(true)}
-        aria-label="Ask Riwaq AI"
+        aria-label="Ask Ai"
       >
-        <Sparkles aria-hidden="true" /> <span>Ask Riwaq AI</span>
+        <Sparkles aria-hidden="true" /> <span>Ask Ai</span>
       </button>
       <Sheet open={open} onOpenChange={setOpen}>
         <SheetContent
@@ -900,7 +900,7 @@ function AssistantChat({ onOpenRoom }: { onOpenRoom: (n: string) => void }) {
           <Sparkles aria-hidden="true" />
         </span>
         <div>
-          <SheetTitle>Riwaq AI</SheetTitle>
+          <SheetTitle>Ai</SheetTitle>
           <SheetDescription>Answers from the live board, wristbands and sensors.</SheetDescription>
         </div>
       </header>
@@ -977,7 +977,7 @@ function AssistantChat({ onOpenRoom }: { onOpenRoom: (n: string) => void }) {
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
           placeholder="Ask about rooms, staff, arrivals…"
-          aria-label="Ask Riwaq AI"
+          aria-label="Ask Ai"
         />
         <Button
           type="submit"

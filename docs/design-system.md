@@ -1,5 +1,7 @@
 # Design system
 
+Brand ownership (2026-12-01, supersedes PD-05): Marsa Dhahab is the sole visible system brand. No vendor name or Powered by credit on desktop, staff phones, browser metadata or report exports. Shared hotel emblem supplies the browser icon; AI tools are “Ask Ai”, “Ai Vision” and “Ai Autopilot”. Internal font-family and storage identifiers remain unchanged.
+
 Booking side drawer (2026-12-01): a 560px-wide panel constrained to the viewport, with a fixed guest identity header and action footer around an independently scrolling detail area. Stay dates use a two-column range; room, phone and payment use quiet aligned rows. Rate breakdown retains existing calculations and highlights the total on the semantic info surface. Preferences and history are divided sections. Shared Button/SelectField controls use 44px action targets, one full-width primary action and a single full-width “Edit booking” action for dates, stay length, room moves and upgrades; cancellation stays separate. Changes are scoped to `.booking-sheet`/`.booking-detail` and do not affect room drawers or operational rules.
 
 Front Desk reception work below the calendar uses four equal-width, 440px-high cards with 24px corners and fixed 132px headers. Each `.reception-card-body` scrolls independently, supports keyboard focus, and contains wrapping detail rows with actions on a separate line. All four cards remain present with empty states. Below 1250px the grid becomes two columns, and below 600px one column. All actions use the shared Button; changes are scoped to `.fd-below` and preserve operational states.
@@ -84,7 +86,7 @@ Defined once in `statusMeta` (`src/lib/demo-data.ts`) and rendered by `StatusChi
 
 ## 4. Typography
 - UI: `--font-sans` = system / SF Pro / Inter, then **"Riwaq Arabic"** (Thmanyah via `local()`), then **Almarai** (Google Fonts, closest free match).
-- Brand: the **hotel** leads (`.hotel-lockup`: Arabic name above the uppercase English name, same start edge); Riwaq is only "Powered by Riwaq Systems". `--font-brand` Cormorant Garamond (English hotel name, RIWAQ in the credit); `--font-brand-ar` Thmanyah Serif Display («رِواق»), then **Markazi Text** (Google Fonts, closest free match).
+- Brand: the **hotel** leads (`.hotel-lockup`: Arabic name above the uppercase English name, same start edge); No vendor credit is displayed. `--font-brand` Cormorant Garamond (English hotel name); `--font-brand-ar` Thmanyah Serif Display («مرسى ذهب»), then **Markazi Text** (Google Fonts, closest free match).
 - Scale: h1 26px/1.25 · body 15px · label 13px · caption 12px. Tabular numbers for counts and times.
 - **Thmanyah only renders on machines that have it**: installed in the OS, or as `.woff2` files in the git-ignored `public/fonts/thmanyah/` (loaded on a local dev server only by `src/lib/local-fonts.ts`); everyone else (e.g. the Lovable link) sees Almarai / Markazi Text. Never commit font files (licence). See `decision-log.md`.
 
@@ -181,7 +183,7 @@ One set of tokens, defined once at the end of `src/styles.css` (§Design tokens)
 - **Pace pill** (`.pace-pill` `.pace-ok` / `.pace-behind`): attendant status on the Assignment Board, icon + text, with the bar and card border following it (`.assign-behind`).
 - **Assignment room chip** (`.assign-chip`): status icon + room number + queue/VIP mark; the start border is the status colour, explained by a `StatusChip` legend above the columns.
 - **Morning briefing** (`.briefing-card`): brass-wash card, sun mark, numbered lines typed once per session.
-- **Assistant** (`.assistant-trigger`, `.assistant-*`): "Ask Riwaq AI" pill next to the bell (glass-navy on the photo); right sheet with chat bubbles, row lists, action buttons, suggestion chips.
+- **Assistant** (`.assistant-trigger`, `.assistant-*`): "Ask Ai" pill next to the bell (glass-navy on the photo); right sheet with chat bubbles, row lists, action buttons, suggestion chips.
 
 ## 7·3. Form fields (2026-12-01) · one component per job (PD-10)
 Every desktop control comes from `src/components/hms/fields.tsx`, which wraps the shadcn/Radix primitives in `src/components/ui`. Never use a native `<select>`, date, time, number, checkbox or radio input, and never build a look-alike. Missing a control? Add it here first.

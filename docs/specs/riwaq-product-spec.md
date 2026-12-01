@@ -1,9 +1,9 @@
-# Riwaq — Heritage Hospitality Operations Platform
+# Marsa Dhahab — Heritage Hospitality Operations Platform
 ## Detailed Product Context and AI Implementation Specification
 
 **Document version:** 1.0  
 **Date:** 10 November 2026  
-**Product name:** Riwaq — رِواق  
+**Product name:** Marsa Dhahab — مرسى ذهب  
 **Status:** Working specification; not a legal, conservation, or vendor integration certification.
 
 ## 1. How an AI Agent Must Use This Document
@@ -30,7 +30,7 @@ This is the source of product intent for design and implementation. Treat explic
 
 ## 2. Product Purpose
 
-Riwaq is a mobile-first, offline-capable platform coordinating housekeeping, maintenance, guest requests, room readiness, and heritage asset care for luxury Gulf heritage hotels and palaces.
+Marsa Dhahab is a mobile-first, offline-capable platform coordinating housekeeping, maintenance, guest requests, room readiness, and heritage asset care for luxury Gulf heritage hotels and palaces.
 
 The initial target property has 100 or more rooms or suites. Interfaces must also remain usable for smaller heritage properties and future multi-property operation.
 
@@ -40,11 +40,11 @@ The product combines three goals:
 2. Preservation: staff use approved procedures for sensitive materials and escalate damage instead of improvising treatment.
 3. Quiet luxury: service is discreet, timely, culturally appropriate, and respectful of privacy.
 
-Riwaq is not a replacement for a PMS, emergency response procedures, a qualified conservator, or a full accounting platform.
+Marsa Dhahab is not a replacement for a PMS, emergency response procedures, a qualified conservator, or a full accounting platform.
 
 ## 3. Cultural and Brand Direction
 
-- Product name: **Riwaq**; Arabic display name: **رِواق**.
+- Product name: **Marsa Dhahab**; Arabic display name: **مرسى ذهب**. Sole visible system brand, no vendor credit (owner-confirmed PD-05, 2026-12-01). AI labels: **Ask Ai**, **Ai Vision**, **Ai Autopilot**.
 - Descriptor: **Heritage Hospitality Operations Platform**.
 - Tone: calm, clear, respectful, precise, and operationally useful.
 - Inspiration: Gulf courtyards, shaded passages, local craftsmanship, and Najdi, Hijazi, Qatari, Emirati, and Omani heritage contexts.

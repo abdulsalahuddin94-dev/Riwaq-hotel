@@ -8,9 +8,9 @@ export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
       { title: "Marsa Dhahab — Hotel Operations" },
-      { name: "description", content: "Marsa Dhahab hotel operations, powered by Riwaq Systems." },
+      { name: "description", content: "Marsa Dhahab hotel operations." },
       { property: "og:title", content: "Marsa Dhahab — Hotel Operations" },
-      { property: "og:description", content: "Marsa Dhahab hotel operations, powered by Riwaq Systems." },
+      { property: "og:description", content: "Marsa Dhahab hotel operations." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
