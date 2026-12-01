@@ -60,7 +60,10 @@ export const personaHome: Record<"Manager" | "Front Desk", NavPath> = {
 /** Two dashboard accounts only: Manager (every page, including Users) and Front Office (owner, 2026-11-29). */
 const personas: Persona[] = ["Manager", "Front Desk"];
 
-type DesktopCtx = { openRoom: (number: string) => void; openRoomNumber: string | null };
+/** `overlay: "clear"` opens the room drawer without dimming or blurring the page (used by the 3D map, so the
+ *  camera's move to the room stays visible next to the drawer). */
+type OpenRoomOptions = { overlay?: "dim" | "clear" };
+type DesktopCtx = { openRoom: (number: string, opts?: OpenRoomOptions) => void; openRoomNumber: string | null };
 const DesktopContext = createContext<DesktopCtx>({ openRoom: () => undefined, openRoomNumber: null });
 export const useDesktop = () => useContext(DesktopContext);
 
@@ -121,6 +124,8 @@ export function DesktopShell({ title, eyebrow, children }: { title: string; eyeb
   const [collapsed, setCollapsed] = useState(false);
   const [mobileNav, setMobileNav] = useState(false);
   const [openRoom, setOpenRoom] = useState<string | null>(null);
+  const [roomOverlay, setRoomOverlay] = useState<"dim" | "clear">("dim");
+  const openRoomWith = (number: string, opts?: OpenRoomOptions) => { setRoomOverlay(opts?.overlay ?? "dim"); setOpenRoom(number); };
   const persona = (personas.includes(s.desktopPersona) ? s.desktopPersona : "Manager") as keyof typeof personaNav;
   const allowed = personaNav[persona];
   const followUps = s.reservations.filter((r) => needsFollowUp(s, r)).length;
@@ -134,7 +139,7 @@ export function DesktopShell({ title, eyebrow, children }: { title: string; eyeb
   };
 
   return (
-    <DesktopContext.Provider value={{ openRoom: setOpenRoom, openRoomNumber: openRoom }}>
+    <DesktopContext.Provider value={{ openRoom: openRoomWith, openRoomNumber: openRoom }}>
       <div className="desktop-shell" data-platform="desktop" data-theme="light">
         <a className="skip-link" href="#main-content">Skip to content</a>
         {mobileNav ? <button className="sidebar-scrim" type="button" aria-label="Close menu" onClick={() => setMobileNav(false)} /> : null}
@@ -192,7 +197,7 @@ export function DesktopShell({ title, eyebrow, children }: { title: string; eyeb
               <div className="desktop-page-heading">
                 <div><h1>{title}</h1><p>{eyebrow}</p></div>
                 <div className="heading-tools">
-                  <AssistantButton onOpenRoom={setOpenRoom} />
+                  <AssistantButton onOpenRoom={(n) => openRoomWith(n)} />
                   <NotificationBell />
                 </div>
               </div>
@@ -201,7 +206,7 @@ export function DesktopShell({ title, eyebrow, children }: { title: string; eyeb
             {children}
           </main>
         </div>
-        <RoomDrawer number={openRoom} onClose={() => setOpenRoom(null)} />
+        <RoomDrawer number={openRoom} overlay={roomOverlay} onClose={() => setOpenRoom(null)} />
       </div>
     </DesktopContext.Provider>
   );

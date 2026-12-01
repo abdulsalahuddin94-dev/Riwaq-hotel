@@ -27,10 +27,10 @@ import { RoomDrawerHeader } from "./room-drawer-header";
 import { GuestLikes, MinibarBox, RoomSignals } from "./smart-panels";
 import { Card } from "@/components/ui/card";
 
-export function RoomDrawer({ number, onClose }: { number: string | null; onClose: () => void }) {
+export function RoomDrawer({ number, onClose, overlay = "dim" }: { number: string | null; onClose: () => void; overlay?: "dim" | "clear" }) {
   return (
     <Sheet open={!!number} onOpenChange={(open) => !open && onClose()}>
-      <SheetContent side="right" className="room-drawer w-full overflow-y-auto p-0 sm:max-w-[580px]" data-platform="desktop">
+      <SheetContent side="right" overlay={overlay} className="room-drawer w-full overflow-y-auto p-0 sm:max-w-[580px]" data-platform="desktop">
         {number ? <RoomDrawerBody number={number} /> : null}
       </SheetContent>
     </Sheet>

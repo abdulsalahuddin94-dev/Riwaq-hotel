@@ -50,6 +50,7 @@ type RoomRec = {
 type WingRec = { no: number; node: THREE.Object3D; info: WingInfo; rooms: RoomRec[]; spots: THREE.Vector3[]; hulls: [number, number][][]; outline: THREE.Group };
 
 const DEG = Math.PI / 180;
+const HOME_TILT = 22 * DEG;
 const BRASS = new THREE.Color("#e0b060");
 
 /** Procedural ripple normal map (tileable sum of sines), so the water needs no external texture. */
@@ -119,9 +120,7 @@ function clusters(list: RoomRec[], eps = 20) {
   return out;
 }
 
-/** what the 2D map shows: centre (x, z) in world metres and visible ground height in metres */
-export type OverheadView = { x: number; z: number; h: number };
-type Tween = { done?: (() => void) | undefined; t0: number; ms: number; q0: THREE.Vector3; q1: THREE.Vector3; r0: number; r1: number; p0: number; p1: number; a0: number; a1: number };
+type Tween = { done?: (() => void) | undefined; arc: number; t0: number; ms: number; q0: THREE.Vector3; q1: THREE.Vector3; r0: number; r1: number; p0: number; p1: number; a0: number; a1: number };
 type Fade = { t0: number; groups: { meshes: THREE.Mesh[]; from: number; to: number }[] };
 
 class ResortMapEngine {
@@ -142,7 +141,7 @@ class ResortMapEngine {
   rooms = new Map<string, RoomRec>();
   /** download progress of the model, 0..1 */
   loaded = 0;
-  /** true while the 2D map covers the canvas: skip drawing to save the GPU */
+  /** skip drawing (used by the poster capture script) */
   paused = false;
   pickables: THREE.Mesh[] = [];
   ready: Promise<void>;
@@ -454,44 +453,36 @@ class ResortMapEngine {
   // ------------------------------------------------------------------ public API
   wingList(): WingInfo[] { return [...this.wings.values()].sort((a, b) => a.no - b.no).map((w) => w.info); }
   wingSpots(no: number) { return this.wings.get(no)?.spots ?? []; }
-  /** ground outline of each group of a wing's rooms, [x, z] in metres (used to build the 2D map layout) */
+  /** ground outline of each group of a wing's rooms, [x, z] in metres */
   wingHulls(no: number) { return this.wings.get(no)?.hulls ?? []; }
   roomAnchor(num: string) { return this.rooms.get(num)?.anchor ?? null; }
   isMoving() { return !!this.tween; }
-  /** Jump to the straight-down view that matches the 2D map (north up), so the next focusWing() reads as the
-   *  flat map tilting into 3D. Any running fade or flight is finished instantly. */
-  snapOverhead(view?: OverheadView) {
+  /** Overview camera: north up, tilted 22° from straight down, framing the given ground rectangle in the
+   *  current canvas. Becomes "home" (where focusWing(null) returns) and the camera jumps there. */
+  fitHome(b: { minX: number; maxX: number; minZ: number; maxZ: number }) {
+    const box = new THREE.Box3(new THREE.Vector3(b.minX, 0, b.minZ), new THREE.Vector3(b.maxX, 6, b.maxZ));
+    const c = box.getCenter(new THREE.Vector3()).setY(0);
+    const phi = HOME_TILT, theta = 0;
+    const radius = this.fitRadius(c, phi, theta, box, 0.99);
+    this.home.target.copy(c);
+    this.home.pos.setFromSpherical(new THREE.Spherical(radius, phi, theta)).add(c);
     if (this.fade) this.stepFade(performance.now() + 10_000);
-    this.tween = null; this.controls.enabled = true;
-    this.focus = null;
+    this.tween = null; this.controls.enabled = true; this.focus = null;
     for (const x of this.wings.values()) x.outline.visible = false;
-    if (this.root) for (const n of this.root.children) n.traverse((o) => {
-      const m = (o as THREE.Mesh).material as THREE.Material | undefined;
-      if ((o as THREE.Mesh).isMesh && m && !o.userData["room"] && m.opacity < 1) { m.opacity = 1; m.transparent = false; m.depthWrite = true; m.needsUpdate = true; }
-    });
-    const c = view ? new THREE.Vector3(view.x, 0, view.z) : this.home.target.clone();
     this.controls.target.copy(c);
-    this.camera.position.setFromSpherical(new THREE.Spherical(view ? this.overheadRadius(view) : 520, 0.001, 0)).add(c);
+    this.camera.position.copy(this.home.pos);
     this.camera.lookAt(c);
     this.renderer.shadowMap.needsUpdate = true;
   }
-  /** Fly back to the straight-down view that matches the 2D map's current pan and zoom, un-fading every wing,
-   *  then call done() so the flat map can fade back in over an identical picture. */
-  flyOverhead(view: OverheadView, done?: () => void) {
-    this.glowWing(this.hoverWing, 0); this.hoverWing = null;
-    this.setSelectedRoom(null);
-    this.focus = null;
-    this.fadeFor(null);
-    for (const x of this.wings.values()) x.outline.visible = false;
-    this.flyOrbit(new THREE.Vector3(view.x, 0, view.z), this.overheadRadius(view), 0.001, 0, 1300);
-    if (this.tween) this.tween.done = done;
-    this.cb?.onWing(null);
+  /** zoom toward / away from the current target (buttons) */
+  zoomBy(f: number) {
+    const s0 = new THREE.Spherical().setFromVector3(this.camera.position.clone().sub(this.controls.target));
+    const r = THREE.MathUtils.clamp(s0.radius * f, this.controls.minDistance, this.controls.maxDistance);
+    this.flyOrbit(this.controls.target.clone(), r, s0.phi, s0.theta, 350, 0);
   }
-  /** camera distance at which the ground strip `view.h` metres tall fills the canvas height */
-  private overheadRadius(view: OverheadView) { return view.h / 2 / Math.tan((this.camera.fov * DEG) / 2); }
-  /** draw one frame now (the loop skips drawing while paused under the 2D map) */
+  /** draw one frame now, even while paused */
   renderOnce() { this.controls.update(); this.composer.render(); }
-  /** compile shaders and draw one frame off-screen while the 2D map is shown, so opening a wing doesn't stall */
+  /** compile shaders ahead of the first frame, so the first flight does not stall */
   warm() { this.renderer.compile(this.scene, this.camera); }
   focusedWing() { return this.focus?.no ?? null; }
 
@@ -572,10 +563,10 @@ class ResortMapEngine {
   }
 
   // ------------------------------------------------------------------ camera
-  private flyOrbit(target: THREE.Vector3, radius: number, polar: number, theta: number, ms = 1500) {
+  private flyOrbit(target: THREE.Vector3, radius: number, polar: number, theta: number, ms = 1500, arc = 0.18) {
     const s0 = new THREE.Spherical().setFromVector3(this.camera.position.clone().sub(this.controls.target));
     let d = theta - s0.theta; d = Math.atan2(Math.sin(d), Math.cos(d));
-    this.tween = { t0: performance.now(), ms, q0: this.controls.target.clone(), q1: target.clone(), r0: s0.radius, r1: radius, p0: s0.phi, p1: polar, a0: s0.theta, a1: s0.theta + d };
+    this.tween = { arc, t0: performance.now(), ms, q0: this.controls.target.clone(), q1: target.clone(), r0: s0.radius, r1: radius, p0: s0.phi, p1: polar, a0: s0.theta, a1: s0.theta + d };
     this.controls.enabled = false;
   }
   private flyTo(pos: THREE.Vector3, target: THREE.Vector3, ms: number) {
@@ -588,7 +579,7 @@ class ResortMapEngine {
     const raw = Math.min(1, (now - t.t0) / t.ms);
     const e = raw < 0.5 ? 4 * raw ** 3 : 1 - Math.pow(-2 * raw + 2, 3) / 2;
     this.controls.target.lerpVectors(t.q0, t.q1, e);
-    const r = THREE.MathUtils.lerp(t.r0, t.r1, e) + Math.sin(Math.PI * e) * 0.18 * Math.max(t.r0, t.r1);
+    const r = THREE.MathUtils.lerp(t.r0, t.r1, e) + Math.sin(Math.PI * e) * t.arc * Math.max(t.r0, t.r1);
     this.camera.position.setFromSpherical(new THREE.Spherical(r, THREE.MathUtils.lerp(t.p0, t.p1, e), THREE.MathUtils.lerp(t.a0, t.a1, e))).add(this.controls.target);
     this.camera.lookAt(this.controls.target);
     if (raw >= 1) { this.tween = null; this.controls.enabled = true; t.done?.(); }
