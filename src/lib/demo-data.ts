@@ -1,3 +1,4 @@
+import type { CategoryId, ExtraLine, RequestLine } from "./guest-services";
 import {
   Ban,
   Bed,
@@ -153,6 +154,8 @@ export type Room = {
   /** What the minibar trays reported as taken today. `restocked` once the attendant refilled it; `posted` once reception added it to the bill. */
   minibar?: MinibarLine[] | undefined;
   minibarPosted?: boolean | undefined;
+  /** Paid extras from guest requests (food, bathrobe, late checkout…), posted to the bill on delivery. */
+  extras?: ExtraLine[] | undefined;
   /** Manager asked for this room next (from an at-risk arrival). */
   rush?: boolean | undefined;
   /** The manager placed this room by hand, so autopilot leaves it where it is. */
@@ -535,7 +538,7 @@ type Planned = "READY" | "AWAITING" | "CLEANING" | "DIRTY" | "OCC_CLEAN" | "OCC_
 
 /** A guest request reception sends to housekeeping. Same types and states as the staff app's GuestRequest
  * (EmG38/hotel-hearth-ops): the room attendant acknowledges and completes it on the phone; reception only sees the status. */
-export type GuestRequestType = "towels" | "amenities" | "late_checkout" | "housekeeping" | "clean_now" | "other";
+export type GuestRequestType = "towels" | "amenities" | "late_checkout" | "housekeeping" | "clean_now" | "other" | "dining" | "repair" | "front_desk";
 export type GuestRequestStatus = "pending" | "acknowledged" | "completed" | "cancelled";
 export type GuestRequest = {
   id: string;
@@ -551,6 +554,10 @@ export type GuestRequest = {
   urgent?: boolean | undefined;
   /** "guest" = sent by the guest from the in-room QR page; reception otherwise. */
   source?: "reception" | "guest" | undefined;
+  /** Items and how many, from the in-room QR catalogue (`guest-services.ts`). Staff see these, never prices. */
+  items?: RequestLine[] | undefined;
+  /** QR page category; front_office requests go to reception, not the attendant. */
+  category?: CategoryId | undefined;
 };
 
 export const guestRequestLabel: Record<GuestRequestType, string> = {
@@ -560,6 +567,9 @@ export const guestRequestLabel: Record<GuestRequestType, string> = {
   housekeeping: "Extra housekeeping",
   clean_now: "Clean my room now",
   other: "Other",
+  dining: "In-room dining",
+  repair: "Something not working",
+  front_desk: "Front desk",
 };
 
 /** A booking taken by reception (phone, email, walk-in). Same core fields as the staff app's Reservation
@@ -1098,6 +1108,17 @@ function seedReservations(rooms: Room[]): Reservation[] {
 }
 
 function seedRequests(rooms: Room[]): GuestRequest[] {
+  // The delivered dinner below is already on its room's bill.
+  const occ = rooms.filter((r) => r.occupancy === "OCCUPIED" && !r.block);
+  const dinner = occ[19 % Math.max(1, occ.length)];
+  // Two of the guest-page requests land on the demo attendant's own rooms, so her phone shows them.
+  const hers = occ.filter((r) => r.attendant === personaStaff.Attendant).map((r) => r.number);
+  const qrRoom = (i: number, fallback: number) => hers[i] ?? pick(fallback);
+  if (dinner)
+    dinner.extras = [
+      { requestId: "GR-099", label: "Chicken machboos", qty: 1, amount: 85, at: DEMO_START - 70 },
+      { requestId: "GR-099", label: "Fresh orange juice", qty: 2, amount: 50, at: DEMO_START - 70 },
+    ];
   const occupied = rooms.filter((r) => r.occupancy === "OCCUPIED" && !r.block);
   const pick = (i: number) => occupied[i % Math.max(1, occupied.length)]?.number ?? "214";
   // Requests go to the room's own attendant (no supervisor since 2026-11-29).
@@ -1107,5 +1128,9 @@ function seedRequests(rooms: Room[]): GuestRequest[] {
     { id: "GR-104", room: pick(1), type: "towels", note: "Two extra bath towels", requestedAt: DEMO_START - 12, requestedBy: "te", status: "pending", assignedTo: sup(pick(1)) },
     { id: "GR-103", room: pick(4), type: "late_checkout", note: "Guest leaves at 14:00, clean after", requestedAt: DEMO_START - 35, requestedBy: "dm", status: "acknowledged", assignedTo: sup(pick(4)), acknowledgedAt: DEMO_START - 30 },
     { id: "GR-102", room: pick(7), type: "amenities", note: "Baby cot and extra pillows", requestedAt: DEMO_START - 70, requestedBy: "te", status: "completed", assignedTo: sup(pick(7)), acknowledgedAt: DEMO_START - 66, completedAt: DEMO_START - 48 },
+    // From the in-room QR page, item by item (same catalogue as the guest page).
+    { id: "GR-101", room: qrRoom(0, 13), type: "towels", category: "housekeeping", items: [{ itemId: "towels", qty: 2 }, { itemId: "water", qty: 2 }], note: "", requestedAt: DEMO_START - 22, requestedBy: GUEST_QR_ID, status: "pending", assignedTo: sup(qrRoom(0, 13)), source: "guest" },
+    { id: "GR-100", room: qrRoom(1, 16), type: "dining", category: "dining", items: [{ itemId: "karak", qty: 2 }], note: "", requestedAt: DEMO_START - 12, requestedBy: GUEST_QR_ID, status: "acknowledged", assignedTo: sup(qrRoom(1, 16)), acknowledgedAt: DEMO_START - 6, source: "guest" },
+    { id: "GR-099", room: pick(19), type: "dining", category: "dining", items: [{ itemId: "machboos", qty: 1 }, { itemId: "juice", qty: 2 }], note: "", requestedAt: DEMO_START - 95, requestedBy: GUEST_QR_ID, status: "completed", assignedTo: sup(pick(19)), acknowledgedAt: DEMO_START - 88, completedAt: DEMO_START - 70, source: "guest" },
   ];
 }

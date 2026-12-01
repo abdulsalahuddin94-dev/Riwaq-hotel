@@ -1,3 +1,5 @@
+import { lateBy } from "@/lib/guest-services";
+import { ItemThumbs, requestTitle } from "./guest-request-bits";
 import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import {
@@ -24,7 +26,7 @@ import {
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { SelectField } from "./fields";
-import { AI_INSPECTOR_ID, AI_INSPECTOR_NAME, inspectionPoints, wingLabel, fmtDuration, fmtTime, type GuestRequest, guestRequestLabel, personaStaff, property, type Room, type RoomStatus, statusMeta } from "@/lib/demo-data";
+import { AI_INSPECTOR_ID, AI_INSPECTOR_NAME, inspectionPoints, wingLabel, fmtDuration, fmtTime, type GuestRequest, personaStaff, property, type Room, type RoomStatus, statusMeta } from "@/lib/demo-data";
 import {
   activeMinutes,
   actorFor,
@@ -585,12 +587,14 @@ export function ReceptionPanels() {
                     <li key={q.id}>
                       <Button variant="hmsGhost" type="button" className="request-room" aria-label={`Open room ${q.room}`} onClick={() => openRoom(q.room)}>{q.room}</Button>
                       <div>
-                        <strong>{guestRequestLabel[q.type]}{q.urgent ? " · guest waiting" : ""}</strong>
+                        <strong><ItemThumbs q={q} />{requestTitle(q)}{q.urgent ? " · guest waiting" : ""}</strong>
                         {q.source === "guest" ? <QrSourceTag /> : null}
-                        <span>{q.note ? `${q.note} · ` : ""}{staffName(s, q.assignedTo)} · {fmtTime(q.requestedAt)}</span>
+                        <span>{q.note ? `${q.note} · ` : ""}{q.category === "front_office" ? "Front desk" : staffName(s, q.assignedTo)} · {fmtTime(q.requestedAt)}{q.status !== "completed" && lateBy(q, now) ? ` · ${lateBy(q, now)} min late` : ""}</span>
                       </div>
                       <span className={cn("request-state", meta.className)}><Icon aria-hidden="true" /> {meta.label}</span>
-                      {q.status === "pending" ? (
+                      {q.category === "front_office" && q.status !== "completed" && q.status !== "cancelled" ? (
+                        <Button variant="hmsPrimary" size="hmsSm" onClick={() => { hms.setRequestStatus(q.id, "completed", actor); toast.success(`${requestTitle(q)} · Room ${q.room} done`, { duration: 2000 }); }}>Done</Button>
+                      ) : q.status === "pending" ? (
                         <Button variant="hmsGhost" size="hmsSm" onClick={() => { hms.setRequestStatus(q.id, "cancelled", actor); toast.success("Request cancelled", { duration: 2000 }); }}>Cancel</Button>
                       ) : <span />}
                     </li>

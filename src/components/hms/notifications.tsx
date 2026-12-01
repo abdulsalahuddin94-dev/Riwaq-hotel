@@ -1,3 +1,5 @@
+import { lateBy, slaFor } from "@/lib/guest-services";
+import { requestTitle } from "./guest-request-bits";
 import { useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import {
@@ -19,7 +21,6 @@ import {
   fmtDay,
   fmtTime,
   followUpLabel,
-  guestRequestLabel,
   statusMeta,
 } from "@/lib/demo-data";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -183,8 +184,18 @@ export function notificationItems(s: HmsState): NoteItem[] {
     });
   }
   for (const q of s.requests) {
-    const label = guestRequestLabel[q.type];
-    if (frontDesk && q.status === "acknowledged") {
+    const label = requestTitle(q);
+    if (frontDesk && q.category === "front_office" && q.status !== "completed" && q.status !== "cancelled") {
+      items.push({
+        id: `req-${q.id}`,
+        rank: lateBy(q, now) ? 2 : 3,
+        tone: "warning",
+        icon: ClipboardCheck,
+        title: `${label} · Room ${q.room}`,
+        detail: `From the in-room QR page ${now - q.requestedAt} min ago · handle it at the front desk`,
+        room: q.room,
+      });
+    } else if (frontDesk && q.status === "acknowledged") {
       items.push({
         id: `req-${q.id}`,
         rank: 4,
@@ -209,14 +220,15 @@ export function notificationItems(s: HmsState): NoteItem[] {
         detail: `Completed by ${staffName(s, q.assignedTo)} at ${fmtTime(q.completedAt)}`,
         room: q.room,
       });
-    } else if (!frontDesk && q.status === "pending" && now - q.requestedAt > 15) {
+    } else if (!frontDesk && lateBy(q, now) > 0) {
+      // Late against its time (housekeeping 15 min, dining 35, repairs 30, front desk 10).
       items.push({
         id: `req-${q.id}`,
         rank: 3,
         tone: "warning",
         icon: ClipboardCheck,
-        title: `${label} · Room ${q.room} not picked up`,
-        detail: `Sent ${now - q.requestedAt} min ago to ${staffName(s, q.assignedTo)}`,
+        title: `${label} · Room ${q.room} ${q.status === "pending" ? "not picked up" : "not delivered"}`,
+        detail: `${lateBy(q, now)} min over ${slaFor(q)} min · ${q.assignedTo ? staffName(s, q.assignedTo) : "Front desk"}`,
         room: q.room,
       });
     }

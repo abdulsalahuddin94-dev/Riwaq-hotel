@@ -1,3 +1,4 @@
+import { requestTitle } from "./guest-request-bits";
 import { useState } from "react";
 import { AlertTriangle, CheckCircle2, ClipboardCheck, Clock, LogIn, LogOut, RotateCcw, Send, ShieldCheck, UserRoundCog, XCircle, Zap } from "./msym";
 import { toast } from "sonner";
@@ -5,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { SelectField } from "./fields";
 import { Sheet, SheetContent } from "@/components/ui/sheet";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { AI_INSPECTOR_NAME, fmtDuration, fmtTime, guestRequestLabel, hkLabel, inspectionPoints } from "@/lib/demo-data";
+import { AI_INSPECTOR_NAME, fmtDuration, fmtTime, hkLabel, inspectionPoints } from "@/lib/demo-data";
 import {
   activeMinutes,
   actorFor,
@@ -86,7 +87,7 @@ function RoomDrawerBody({ number }: { number: string }) {
           <div><dt>Occupancy</dt><dd>{room.occupancy === "OCCUPIED" ? `Occupied${room.guest ? ` · ${room.guest}` : ""}` : "Vacant"}</dd></div>
           {room.arrival ? <div><dt>Arrival</dt><dd>{room.arrival.guest} · {room.arrival.eta}</dd></div> : null}
           {openRequests.map((q) => (
-            <div key={q.id}><dt>Request</dt><dd>{guestRequestLabel[q.type]} · {q.status === "pending" ? "sent" : "on the way"}</dd></div>
+            <div key={q.id}><dt>Request</dt><dd>{requestTitle(q)} · {q.status === "pending" ? "sent" : "on the way"}</dd></div>
           ))}
         </dl>
       ) : (
