@@ -1,3 +1,4 @@
+import { itemsText, postExtras } from "./guest-services";
 import { useSyncExternalStore } from "react";
 import { toast } from "sonner";
 import {
@@ -55,7 +56,7 @@ export type HmsState = SeedState & {
 };
 
 const STORAGE_KEY = "riwaq-demo-state-v1";
-const VERSION = 12;
+const VERSION = 13;
 
 function freshState(seededAt = 0): HmsState {
   const seed = buildSeed();
@@ -1063,7 +1064,12 @@ export const hms = {
       if (!r) return;
       r.status = status;
       if (status === "acknowledged") r.acknowledgedAt = demoNow(d);
-      if (status === "completed") r.completedAt = demoNow(d);
+      if (status === "completed") {
+        r.completedAt = demoNow(d);
+        const room = d.rooms.find((x) => x.number === r.room);
+        const posted = room ? postExtras(room, r, d.requests, demoNow(d)) : 0;
+        if (posted) log(d, actor, r.room, "EXTRAS_POSTED", `QAR ${posted} posted to the guest's bill · ${itemsText(r.items)}`);
+      }
       log(d, actor, r.room, `REQUEST_${status.toUpperCase()}`, `${guestRequestLabel[r.type]} · ${status === "acknowledged" ? "on the way" : status}`);
     });
   },

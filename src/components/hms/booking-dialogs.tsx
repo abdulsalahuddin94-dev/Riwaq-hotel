@@ -1,3 +1,4 @@
+import { extrasTotal } from "@/lib/guest-services";
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import {
   ArrowUp,
@@ -842,7 +843,8 @@ function CheckOutDialog({ id, onClose }: { id: string; onClose: () => void }) {
   const roomCharge = stayTotal(pricedType(res), res.arrivalDate, charged);
   const minibar = room?.minibarPosted ? 0 : minibarTotal(room?.minibar);
   const posted = room?.minibarPosted ? minibarTotal(room?.minibar) : 0;
-  const total = roomCharge + minibar + posted;
+  const extras = extrasTotal(room?.extras);
+  const total = roomCharge + minibar + posted + extras;
   const submit = () => {
     hms.checkOut(res.roomId!, actor);
     toast.success(`${res.guestName} checked out · room ${res.roomId}`, { description: `${fmtQar(total)} settled by ${payment.toLowerCase()} · room sent for a departure clean`, duration: 4000 });
@@ -867,6 +869,16 @@ function CheckOutDialog({ id, onClose }: { id: string; onClose: () => void }) {
                 <li key={`${l.item}-${l.at}`}>
                   <span>Minibar · {l.qty} × {minibarCatalog[l.item].label}{room.minibarPosted ? <small> already posted</small> : null}</span>
                   <b>{fmtQar(l.qty * minibarCatalog[l.item].price)}</b>
+                </li>
+              ))}
+            </ul>
+          ) : null}
+          {room?.extras?.length ? (
+            <ul className="folio-lines">
+              {room.extras.map((l, i) => (
+                <li key={`${l.requestId}-${i}`}>
+                  <span>Room request · {l.qty} × {l.label} <small>{fmtTime(l.at)}</small></span>
+                  <b>{fmtQar(l.amount)}</b>
                 </li>
               ))}
             </ul>

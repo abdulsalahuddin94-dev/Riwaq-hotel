@@ -2136,3 +2136,28 @@ button.tc-day:focus-visible{outline:2px solid var(--md-sky);outline-offset:-2px}
 .credit-bar i{background:var(--success-500)}
 .credit-bar-behind i{background:var(--error-500)}
 .ds-card.assign-behind{--card-border-color:var(--error-500)}
+
+/* ---- Guest requests from the in-room QR page (attendant phone, reception list) ---- */
+.item-thumbs{display:inline-flex;vertical-align:middle;margin-inline-end:var(--space-1)}
+.item-thumbs img{inline-size:24px;block-size:24px;border-radius:var(--radius-pill);background:var(--card);object-fit:contain;box-shadow:0 0 0 1px var(--card-border-color)}
+.item-thumbs img+img{margin-inline-start:calc(var(--space-1) * -1)}
+.m-guest-requests{display:grid;gap:var(--space-1);margin-block:var(--space-2)}
+.m-guest-requests h2{display:flex;align-items:center;gap:var(--space-1);margin:0;font-size:var(--fs-h2);font-weight:600}
+.m-guest-requests h2 b{display:grid;min-inline-size:24px;block-size:24px;place-items:center;border-radius:var(--radius-pill);background:var(--brass-500);color:var(--neutral-950);font-size:13px}
+.m-guest-request{display:grid;gap:var(--space-1)}
+.m-guest-request-late{--card-border-color:var(--error-500)}
+.m-guest-request-head{display:flex;align-items:baseline;gap:var(--space-1)}
+.m-guest-request-head strong{font-size:18px}
+.m-guest-request-head span{color:var(--muted-foreground);font-size:13px}
+.m-guest-request-head em{margin-inline-start:auto;padding:var(--space-half) var(--space-1);border-radius:var(--radius-pill);font-size:12px;font-style:normal;font-weight:700}
+.m-guest-request-head .is-new{background:var(--brass-100);color:var(--brass-800)}
+.m-guest-request-head .is-way{background:var(--warning-100);color:var(--warning-800)}
+.m-guest-request-head .is-late{background:var(--error-100);color:var(--error-800)}
+.m-guest-request ul{display:grid;gap:var(--space-1);margin:0;padding:0;list-style:none}
+.m-guest-request li{display:grid;grid-template-columns:40px minmax(0,1fr) auto;align-items:center;gap:var(--space-1);font-size:15px}
+.m-guest-request li img,.m-guest-item-blank{inline-size:40px;block-size:40px;border-radius:var(--radius-control);background:var(--neutral-100);object-fit:contain;mix-blend-mode:multiply}
+.m-guest-request li b{font-size:17px}
+.m-guest-note{margin:0;padding:var(--space-1);border-radius:var(--radius-control);background:var(--neutral-100);color:var(--neutral-700);font-size:13px}
+.m-guest-hint{display:flex;align-items:center;gap:var(--space-half);margin:0;color:var(--muted-foreground);font-size:13px}
+.m-guest-hint svg{inline-size:16px;block-size:16px}
+.m-guest-cta{inline-size:100%}

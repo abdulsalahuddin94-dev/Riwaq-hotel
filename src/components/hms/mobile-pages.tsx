@@ -1,3 +1,4 @@
+import { MobileGuestRequests } from "./guest-request-bits";
 import { useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { AlertTriangle, Bell, ChevronLeft, ChevronRight, CircleUserRound, Clock3, Delete, Languages, LogOut, ShieldCheck, Wifi, Wrench, Zap } from "lucide-react";
@@ -73,6 +74,7 @@ export function MobileRoomsPage() {
           <div className="mobile-progress-summary"><div><span style={{ inlineSize: `${pct}%` }} /></div><b>{pct}%</b></div>
         </div>
       </div>
+      <MobileGuestRequests />
       <div className="m-chips" role="tablist">
         {([["todo", t("To do", "المطلوب"), todo.length], ["done", t("Done", "انتهت"), done.length], ["issues", t("Issues", "مشكلات"), issues.length]] as const).map(([k, label, n]) => (
           <button type="button" role="tab" aria-selected={filter === k} key={k} className={cn("m-chip", filter === k && "m-chip-on")} onClick={() => setFilter(k)}>

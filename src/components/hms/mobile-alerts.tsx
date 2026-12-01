@@ -1,3 +1,4 @@
+import { itemsText } from "@/lib/guest-services";
 import { guestRequestLabel, personaStaff } from "@/lib/demo-data";
 import { demoNow, hms, lastInspection, useHms } from "@/lib/hms-store";
 import { useMobileT } from "@/lib/mobile-i18n";
@@ -48,12 +49,12 @@ export function useMobileAlerts(): MobileAlert[] {
       other: ["Request", "طلب"],
     };
     for (const q of s.requests.filter((x) => (x.status === "pending" || x.status === "acknowledged") && x.assignedTo === me)) {
-      const [en, ar] = reqTitle[q.type] ?? [guestRequestLabel[q.type], "طلب"];
+      const [en, ar] = q.items?.length ? [itemsText(q.items), itemsText(q.items)] : (reqTitle[q.type] ?? [guestRequestLabel[q.type], "طلب"]);
       const pending = q.status === "pending";
       alerts.push({
         id: `req-${q.id}`,
         title: t(`${en} · Room ${q.room}`, `${ar} · غرفة ${q.room}`),
-        detail: pending ? t(`From reception ${now - q.requestedAt} min ago${q.note ? ` · ${q.note}` : ""}`, `من الاستقبال منذ ${now - q.requestedAt} د${q.note ? ` · ${q.note}` : ""}`) : t("You're on it · tap Done when delivered", "جاري التنفيذ · اضغط تم عند التسليم"),
+        detail: pending ? q.source === "guest" ? t(`From the room QR ${now - q.requestedAt} min ago`, `من رمز الغرفة منذ ${now - q.requestedAt} د`) : t(`From reception ${now - q.requestedAt} min ago${q.note ? ` · ${q.note}` : ""}`, `من الاستقبال منذ ${now - q.requestedAt} د${q.note ? ` · ${q.note}` : ""}`) : t("You're on it · tap Done when delivered", "جاري التنفيذ · اضغط تم عند التسليم"),
         tone: q.urgent || (pending && now - q.requestedAt > 15) ? "warning" : "info",
         link: { to: "/m/rooms/$roomId", params: { roomId: q.room } },
         action: pending

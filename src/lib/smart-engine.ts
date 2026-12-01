@@ -1,3 +1,4 @@
+import { type CategoryId, itemsText, postExtras, type RequestLine, slaFor } from "./guest-services";
 import { toast } from "sonner";
 import {
   AI_PLANNER_ID,
@@ -211,13 +212,18 @@ export function guestProfile(s: HmsState, room: Room) {
 
 /* ───────────────────────── The engine ───────────────────────── */
 
-const QR_TYPES: GuestRequestType[] = [
-  "towels",
-  "clean_now",
-  "amenities",
-  "housekeeping",
-  "towels",
-  "clean_now",
+/** What guests send from the in-room QR page, in turn: item baskets from the same catalogue as the guest page. */
+const QR_BASKETS: { type: GuestRequestType; category?: CategoryId; items?: RequestLine[] }[] = [
+  { type: "towels", category: "housekeeping", items: [{ itemId: "towels", qty: 2 }, { itemId: "water", qty: 3 }] },
+  { type: "clean_now" },
+  { type: "dining", category: "dining", items: [{ itemId: "club", qty: 1 }, { itemId: "juice", qty: 1 }] },
+  { type: "amenities", category: "housekeeping", items: [{ itemId: "pillow", qty: 1 }, { itemId: "slippers", qty: 2 }] },
+  { type: "repair", category: "repairs", items: [{ itemId: "ac", qty: 1 }] },
+  { type: "front_desk", category: "front_office", items: [{ itemId: "late_checkout", qty: 1 }] },
+  { type: "dining", category: "dining", items: [{ itemId: "coffee", qty: 1 }, { itemId: "fruit", qty: 1 }] },
+  { type: "clean_now" },
+  { type: "amenities", category: "housekeeping", items: [{ itemId: "toiletries", qty: 2 }, { itemId: "bathrobe", qty: 1 }] },
+  { type: "front_desk", category: "front_office", items: [{ itemId: "taxi", qty: 1 }] },
 ];
 const QR_NOTES: Record<string, string> = {
   towels: "Two bath towels, from the room page",
@@ -376,7 +382,9 @@ function simulateGuestRequests(d: HmsState, prev: number, now: number) {
     );
     const r = stay[Math.floor(rnd(`qr-room-${m}`) * stay.length)];
     if (!r) continue;
-    const type = QR_TYPES[m % QR_TYPES.length] ?? "towels";
+    const basket = QR_BASKETS[m % QR_BASKETS.length] ?? { type: "towels" as const };
+    const type = basket.type;
+    const frontDesk = basket.category === "front_office";
     if (
       d.requests.some(
         (q) =>
@@ -392,30 +400,37 @@ function simulateGuestRequests(d: HmsState, prev: number, now: number) {
       id,
       room: r.number,
       type,
-      note: QR_NOTES[type] ?? "",
+      note: basket.items ? "" : (QR_NOTES[type] ?? ""),
       requestedAt: now,
       requestedBy: GUEST_QR_ID,
       status: "pending",
-      assignedTo: r.attendant,
+      // Front-desk asks go to reception; everything else to the room's attendant.
+      assignedTo: frontDesk ? null : r.attendant,
       source: "guest",
+      items: basket.items,
+      category: basket.category,
     });
+    const what = basket.items ? itemsText(basket.items) : guestRequestLabel[type];
+    const to = frontDesk ? "Front desk" : staffName(d, r.attendant);
     if (type === "clean_now" && r.hk === "DIRTY") r.presence = { inside: false, since: now };
     log(
       d,
       GUEST_QR_ID,
       r.number,
       "REQUEST_SENT",
-      `${guestRequestLabel[type]} · from the in-room QR page · sent to ${staffName(d, r.attendant)}`,
+      `${what} · from the in-room QR page · sent to ${to}`,
     );
-    toast(`Room ${r.number} · ${guestRequestLabel[type]}`, {
-      description: `From the in-room QR page · sent to ${staffName(d, r.attendant)}`,
+    toast(`Room ${r.number} · ${what}`, {
+      description: `From the in-room QR page · sent to ${to}`,
       duration: 4000,
     });
   }
   // Attendants pick requests up on the phone; happy path: on it in 3 min, done in about 10.
+  // About one in four is slow to be picked up, so the manager sees a late request now and then.
   for (const q of d.requests) {
     if (q.type === "clean_now") continue;
-    if (q.status === "pending" && now - q.requestedAt >= 3) {
+    const pickUp = rnd(`slow-${q.id}`) < 0.25 ? slaFor(q) + 4 : 3;
+    if (q.status === "pending" && now - q.requestedAt >= pickUp) {
       q.status = "acknowledged";
       q.acknowledgedAt = now;
       log(
@@ -428,11 +443,14 @@ function simulateGuestRequests(d: HmsState, prev: number, now: number) {
     } else if (
       q.status === "acknowledged" &&
       q.acknowledgedAt !== undefined &&
-      now - q.acknowledgedAt >= 9
+      now - q.acknowledgedAt >= (q.category === "dining" ? 18 : 9)
     ) {
       q.status = "completed";
       q.completedAt = now;
-      log(d, q.assignedTo, q.room, "REQUEST_COMPLETED", `${guestRequestLabel[q.type]} · done`);
+      log(d, q.assignedTo, q.room, "REQUEST_COMPLETED", `${q.items ? itemsText(q.items) : guestRequestLabel[q.type]} · delivered`);
+      const room = d.rooms.find((x) => x.number === q.room);
+      const posted = room ? postExtras(room, q, d.requests, now) : 0;
+      if (posted) log(d, null, q.room, "EXTRAS_POSTED", `QAR ${posted} posted to the guest's bill · ${itemsText(q.items)}`);
     }
   }
 }
