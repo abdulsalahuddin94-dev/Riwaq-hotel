@@ -16,6 +16,8 @@ import { cn } from "@/lib/utils";
  * - `padding="sm"`: 8px, only for compact stat tiles.
  * - `padding="lg"`: 32px, only for the hero banner.
  * - `tone="media"`: photo or dark surface; keeps radius and shadow, hides the light border rim.
+ * - `tone="glass"`: a panel floating over a live picture (the 3D map): translucent white with a blur, so the picture
+ *   stays visible behind it. Same radius, border width and padding; only the fill and rim come from `--glass-*`.
  * - `asChild`: render as the child element (section, article, button, li) instead of a div.
  */
 export type CardVariant = "surface" | "inset";
@@ -24,7 +26,7 @@ export type CardPadding = "md" | "sm" | "lg" | "none";
 export interface CardProps extends React.HTMLAttributes<HTMLDivElement> {
   variant?: CardVariant;
   padding?: CardPadding;
-  tone?: "default" | "media";
+  tone?: "default" | "media" | "glass";
   asChild?: boolean;
 }
 
