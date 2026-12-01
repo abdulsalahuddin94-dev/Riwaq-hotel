@@ -1,5 +1,7 @@
 # Roadmap — Riwaq demo
 
+- [x] Make the Front Desk corners much more rounded (cards, calendar, wing groups, bars, tiles)
+
 - [x] Arrange and verify four aligned Front Desk cards with independent scrolling
 
 - [x] Rebalance Front Desk reception sections and verify request, room and minibar actions

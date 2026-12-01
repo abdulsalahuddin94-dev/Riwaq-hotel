@@ -1,6 +1,8 @@
 # Design system
 
-Front Desk reception work below the calendar uses four equal-width, 440px-high cards with 8px corners and fixed 132px headers. Each `.reception-card-body` scrolls independently, supports keyboard focus, and contains wrapping detail rows with actions on a separate line. All four cards remain present with empty states. Below 1250px the grid becomes two columns, and below 600px one column. All actions use the shared Button; changes are scoped to `.fd-below` and preserve operational states.
+Front Desk reception work below the calendar uses four equal-width, 440px-high cards with 24px corners and fixed 132px headers. Each `.reception-card-body` scrolls independently, supports keyboard focus, and contains wrapping detail rows with actions on a separate line. All four cards remain present with empty states. Below 1250px the grid becomes two columns, and below 600px one column. All actions use the shared Button; changes are scoped to `.fd-below` and preserve operational states.
+
+Rounded pass (2026-12-01): the metrics strip (`.fd-kpis`), the booking calendar (`.tc-wrap`) and each wing group (`.tc-group`) carry 20px corners, the reception cards 24px, room tiles 16px, and booking bars and day pills are full pills (`999px`). Radii come from the shared tokens (`--r-sm` … `--r-2xl`) — the scheduler block that overrides the calendar is the single place to change them.
 
 Desktop photography overlays and sign-in backgrounds use `--md-photo-overlay` and `--md-coastal-gradient`, shared with the sidebar. Do not apply legacy purple/brown night veils over the coastal images. Photo files and mobile styling remain independent.
 

@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-01 · Rounder corners on the Front Desk · @abdulsalahuddin94-dev
+- **What:** Lifted every corner on the Front Desk: the four reception cards 8px → 24px, the metrics strip and the booking calendar 8px → 20px, each wing group 12px → 20px, room tiles 12px → 16px, booking bars and the today marker to full pills, and the small room and type tags to 10–12px. Radii now come from the shared tokens.
+- **Why:** The owner asked for the corners to be much more rounded, matching the soft reference card he shared.
+- **Decisions:** Presentation only; no data, status, action or scroll behaviour changed. Verified in the browser: cards 24px, calendar and wing groups 20px, bars 999px, and the four card bodies still scroll independently.
+- **PR:** Not opened from the Lovable session.
+
 ## 2026-12-01 · Four aligned Front Desk reception cards · @abdulsalahuddin94-dev
 - **What:** Arranged waiting guests, housekeeping requests, arrivals and minibar in four equal-height cards with fixed headers and independent keyboard-accessible scrolling; narrow screens use two or one columns.
 - **Why:** The owner found the unframed bottom section random and explicitly requested four side-by-side cards.

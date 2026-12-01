@@ -52,6 +52,8 @@ System sans for UI, tabular numbers wherever a count or time appears. Cormorant 
 
 ## Layout
 Front Desk reception uses four side-by-side, equal-height cards with fixed headers and independently scrolling bodies. Compact two-line rows keep guest details, statuses and actions readable. Empty cards stay visible; below 1250px use two columns and below 600px one.
+
+Corners are generous everywhere the reception work sits: 24px on the four cards, 20px on the metrics strip, the calendar and the wing groups, 16px on room tiles, and booking bars and day markers read as full pills.
 Desktop sign-in: a 190px hotel logo stays above the heading at the left edge of the 400px form, with a 24px gap and no floating card or shadow.
 Desktop: sidebar, sticky top bar (title first, date beneath), content. The board opens with the readiness ribbon, then rooms grouped by wing. Mobile: header, scroll area, bottom nav or a 64px footer action.
 
@@ -59,7 +61,7 @@ Desktop: sidebar, sticky top bar (title first, date beneath), content. The board
 Two soft lifts (`--lift-1`, `--lift-2`) plus a 0.5px hairline. No heavy borders, no glass on the shell.
 
 ## Shapes
-Rounded but not bubbly: 10–24px radii by size. Tiles 12px, panels 24px, pills fully round.
+Rounded but not bubbly: 10–24px radii by size. Room tiles 16px, cards and panels 24px, calendar and metric strips 20px, bars and chips fully round.
 
 ## Components
 - **Needs-you-now strip:** first thing on the Live Board. Up to four items (escalations, guests waiting, arrivals at risk), each with the one action that resolves it. An "All clear" line when empty.
