@@ -119,7 +119,9 @@ function clusters(list: RoomRec[], eps = 20) {
   return out;
 }
 
-type Tween = { t0: number; ms: number; q0: THREE.Vector3; q1: THREE.Vector3; r0: number; r1: number; p0: number; p1: number; a0: number; a1: number };
+/** what the 2D map shows: centre (x, z) in world metres and visible ground height in metres */
+export type OverheadView = { x: number; z: number; h: number };
+type Tween = { done?: (() => void) | undefined; t0: number; ms: number; q0: THREE.Vector3; q1: THREE.Vector3; r0: number; r1: number; p0: number; p1: number; a0: number; a1: number };
 type Fade = { t0: number; groups: { meshes: THREE.Mesh[]; from: number; to: number }[] };
 
 class ResortMapEngine {
@@ -140,6 +142,8 @@ class ResortMapEngine {
   rooms = new Map<string, RoomRec>();
   /** download progress of the model, 0..1 */
   loaded = 0;
+  /** true while the 2D map covers the canvas: skip drawing to save the GPU */
+  paused = false;
   pickables: THREE.Mesh[] = [];
   ready: Promise<void>;
   container: HTMLElement | null = null;
@@ -176,7 +180,7 @@ class ResortMapEngine {
     this.controls = new OrbitControls(camera, r.domElement);
     this.controls.target.copy(this.home.target);
     this.controls.maxPolarAngle = Math.PI * 0.47;
-    this.controls.minDistance = 25;
+    this.controls.minDistance = 12;
     this.controls.maxDistance = 900;
     this.controls.enableDamping = true;
 
@@ -456,7 +460,7 @@ class ResortMapEngine {
   isMoving() { return !!this.tween; }
   /** Jump to the straight-down view that matches the 2D map (north up), so the next focusWing() reads as the
    *  flat map tilting into 3D. Any running fade or flight is finished instantly. */
-  snapOverhead() {
+  snapOverhead(view?: OverheadView) {
     if (this.fade) this.stepFade(performance.now() + 10_000);
     this.tween = null; this.controls.enabled = true;
     this.focus = null;
@@ -465,12 +469,28 @@ class ResortMapEngine {
       const m = (o as THREE.Mesh).material as THREE.Material | undefined;
       if ((o as THREE.Mesh).isMesh && m && !o.userData["room"] && m.opacity < 1) { m.opacity = 1; m.transparent = false; m.depthWrite = true; m.needsUpdate = true; }
     });
-    const c = this.home.target.clone();
+    const c = view ? new THREE.Vector3(view.x, 0, view.z) : this.home.target.clone();
     this.controls.target.copy(c);
-    this.camera.position.setFromSpherical(new THREE.Spherical(520, 0.001, 0)).add(c);
+    this.camera.position.setFromSpherical(new THREE.Spherical(view ? this.overheadRadius(view) : 520, 0.001, 0)).add(c);
     this.camera.lookAt(c);
     this.renderer.shadowMap.needsUpdate = true;
   }
+  /** Fly back to the straight-down view that matches the 2D map's current pan and zoom, un-fading every wing,
+   *  then call done() so the flat map can fade back in over an identical picture. */
+  flyOverhead(view: OverheadView, done?: () => void) {
+    this.glowWing(this.hoverWing, 0); this.hoverWing = null;
+    this.setSelectedRoom(null);
+    this.focus = null;
+    this.fadeFor(null);
+    for (const x of this.wings.values()) x.outline.visible = false;
+    this.flyOrbit(new THREE.Vector3(view.x, 0, view.z), this.overheadRadius(view), 0.001, 0, 1300);
+    if (this.tween) this.tween.done = done;
+    this.cb?.onWing(null);
+  }
+  /** camera distance at which the ground strip `view.h` metres tall fills the canvas height */
+  private overheadRadius(view: OverheadView) { return view.h / 2 / Math.tan((this.camera.fov * DEG) / 2); }
+  /** draw one frame now (the loop skips drawing while paused under the 2D map) */
+  renderOnce() { this.controls.update(); this.composer.render(); }
   /** compile shaders and draw one frame off-screen while the 2D map is shown, so opening a wing doesn't stall */
   warm() { this.renderer.compile(this.scene, this.camera); }
   focusedWing() { return this.focus?.no ?? null; }
@@ -512,9 +532,9 @@ class ResortMapEngine {
     if (r) this.glowRoom(r.num, 0.22);
   }
 
-  focusWing(no: number | null) {
+  focusWing(no: number | null, force = false) {
     const w = no ? this.wings.get(no) ?? null : null;
-    if (w === this.focus) return;
+    if (w === this.focus && !force) return;
     this.glowWing(this.hoverWing, 0); this.hoverWing = null;
     this.focus = w;
     this.fadeFor(w);
@@ -527,6 +547,28 @@ class ResortMapEngine {
       this.flyOrbit(c, this.fitRadius(c, phi, theta, box), phi, theta);
     } else this.flyTo(this.home.pos.clone(), this.home.target.clone(), 1600);
     this.cb?.onWing(w?.no ?? null);
+  }
+
+  /** Fly to just in front of one room, looking at its facade (the model's rooms face their local -Z), then call
+   *  done(). Focuses the room's wing too, so the rest of the resort fades as in focusWing(). */
+  focusRoom(num: string, done?: () => void) {
+    const room = this.rooms.get(num);
+    if (!room) { done?.(); return; }
+    const w = this.wings.get(room.wing) ?? null;
+    if (w !== this.focus) {
+      this.glowWing(this.hoverWing, 0); this.hoverWing = null;
+      this.focus = w;
+      this.fadeFor(w);
+      for (const x of this.wings.values()) x.outline.visible = false;
+      this.cb?.onWing(w?.no ?? null);
+    }
+    const q = room.node.getWorldQuaternion(new THREE.Quaternion());
+    const front = new THREE.Vector3(0, 0, -1).applyQuaternion(q).setY(0).normalize();
+    const c = room.box.getCenter(new THREE.Vector3());
+    c.y = room.box.min.y + (room.box.max.y - room.box.min.y) * 0.4;
+    const theta = Math.atan2(front.x, front.z), phi = 56 * DEG; // high enough to look over the palms in front
+    this.flyOrbit(c, Math.max(16, this.fitRadius(c, phi, theta, room.box, 0.42)), phi, theta, 1400);
+    if (this.tween) this.tween.done = done;
   }
 
   // ------------------------------------------------------------------ camera
@@ -549,7 +591,7 @@ class ResortMapEngine {
     const r = THREE.MathUtils.lerp(t.r0, t.r1, e) + Math.sin(Math.PI * e) * 0.18 * Math.max(t.r0, t.r1);
     this.camera.position.setFromSpherical(new THREE.Spherical(r, THREE.MathUtils.lerp(t.p0, t.p1, e), THREE.MathUtils.lerp(t.a0, t.a1, e))).add(this.controls.target);
     this.camera.lookAt(this.controls.target);
-    if (raw >= 1) { this.tween = null; this.controls.enabled = true; }
+    if (raw >= 1) { this.tween = null; this.controls.enabled = true; t.done?.(); }
     return true;
   }
   /** smallest distance at which a box fits the view */
@@ -624,6 +666,7 @@ class ResortMapEngine {
 
   private frame(now: number) {
     const dt = this.clock.getDelta();
+    if (this.paused && !this.tween) return;
     this.waterNormals.offset.x += dt * 0.012; this.waterNormals.offset.y += dt * 0.007; this.poolNormals.offset.x -= dt * 0.02;
     this.stepTween(now); this.stepFade(now); this.handleHover();
     this.controls.update();

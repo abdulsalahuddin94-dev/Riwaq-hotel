@@ -1462,22 +1462,24 @@ img.staff-avatar-photo{display:block;border-radius:50%;object-fit:cover;backgrou
 /* ───────── Live Board · Map view (resort-map-view.tsx): 2D street-map first, 3D per wing ───────── */
 /* Surfaces are the design-system Card (stage = inset + media tone, side panel = inset). Only map overlays live here. */
 .board-view-switch button{display:inline-flex;align-items:center;gap:var(--space-half);white-space:nowrap}.board-view-switch svg{width:16px;height:16px}
-.resort-map{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:var(--space-2);padding:var(--space-2);border-top:1px solid var(--neutral-100)}
-@media (max-width:1100px){.resort-map{grid-template-columns:minmax(0,1fr)}}
-.resort-map-stage{--rm-sea:#03344f;--rm-sand:#9b7766;--rm-ink:#2b211b;position:relative;height:clamp(520px,72vh,820px);overflow:hidden;isolation:isolate;background:var(--rm-sand)}
+/* the stage takes the picture's own portrait shape, so the map fills it edge to edge; the side panel takes the rest */
+.resort-map{display:grid;grid-template-columns:auto minmax(320px,1fr);align-items:start;gap:var(--space-2);padding:var(--space-2);border-top:1px solid var(--neutral-100)}
+@media (max-width:1000px){.resort-map{grid-template-columns:minmax(0,1fr)}.resort-map-stage{justify-self:center;max-width:100%}}
+.resort-map-stage{--rm-sea:#03344f;--rm-sand:#9b7766;--rm-ink:#2b211b;position:relative;height:clamp(520px,72vh,820px);aspect-ratio:1628/2000;overflow:hidden;isolation:isolate;background:var(--rm-sand)}
 /* overlay chrome on the map: dark glass, one radius per role */
 .rm-hint,.rm-bar,.rm-loading{color:#f3e9da;font-size:12px}
 .rm-hint{position:absolute;z-index:6;left:var(--space-2);bottom:var(--space-2);display:flex;align-items:center;gap:var(--space-half);max-width:calc(100% - 96px);margin:0;padding:var(--space-half) var(--space-1);border-radius:var(--radius-control);background:rgb(43 33 27 / .72);backdrop-filter:blur(4px)}.rm-hint svg{width:16px;height:16px;flex:none}
 .rm-zoom{position:absolute;z-index:6;right:var(--space-2);bottom:var(--space-2);display:grid;gap:var(--space-1)}
 /* 2D */
-.rm2d{position:absolute;inset:0;overflow:hidden;cursor:grab;touch-action:none;user-select:none;transition:opacity 320ms var(--ease),transform 480ms var(--ease)}
+.rm2d{position:absolute;inset:0;z-index:2;overflow:hidden;cursor:grab;touch-action:none;user-select:none;transition:opacity 420ms var(--ease)}
 .rm2d:active{cursor:grabbing}
-.rm2d-under{opacity:0;transform:scale(1.04);pointer-events:none}
+.rm2d-under{opacity:0;pointer-events:none}
 .rm2d-layer{position:absolute;left:0;top:0;transform-origin:0 0;will-change:transform}
 .rm2d-layer::before{content:"";position:absolute;z-index:-1;left:-400%;right:-400%;top:-400%;height:calc(400% + 14.25%);background:var(--rm-sea)}
 .rm2d-layer img,.rm2d-layer svg{position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none}
 .rm2d-layer svg{pointer-events:none}
 .rm2d-hull{fill:transparent;stroke:transparent;stroke-width:1.2;vector-effect:non-scaling-stroke;pointer-events:all;cursor:pointer;transition:fill 160ms var(--ease),stroke 160ms var(--ease)}
+.rm2d-under .rm2d-hull{pointer-events:none}
 .rm2d-hull-on{fill:rgb(242 200 121 / .18);stroke:#f2c879;stroke-width:2}
 .rm-pin{position:absolute;z-index:3;display:grid;justify-items:center;gap:var(--space-half);padding:var(--space-1);border:1px solid rgb(242 200 121 / .5);border-radius:var(--radius-control);background:rgb(43 33 27 / .84);color:#f3e9da;font:inherit;white-space:nowrap;cursor:pointer;transform:translate(-50%,-50%);backdrop-filter:blur(4px);box-shadow:0 4px 14px rgb(0 0 0 / .28);transition:border-color 160ms var(--ease),background 160ms var(--ease)}
 .rm-pin b{font-family:var(--font-display,Georgia,serif);font-size:15px;font-weight:600;color:#fff;line-height:1}
@@ -1497,11 +1499,9 @@ img.staff-avatar-photo{display:block;border-radius:50%;object-fit:cover;backgrou
 .rm-initials{display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 var(--space-half);border-radius:var(--radius-pill);background:#1f2a44;color:#fff;font-size:10px;font-weight:700;letter-spacing:.02em}
 .rm-dim{opacity:.35}
 /* 3D */
-.rm3d{position:absolute;inset:0;z-index:2;pointer-events:none}
-.rm3d>*{pointer-events:auto}
-.rm3d:not(.rm3d-on) .rm3d-canvas{pointer-events:none}
-.rm3d-canvas,.rm3d-labels{opacity:0;transition:opacity 420ms var(--ease)}
-.rm3d-on .rm3d-canvas,.rm3d-on .rm3d-labels{opacity:1}
+.rm3d{position:absolute;inset:0;z-index:1}
+/* lies under the 2D map, paused, lined up with it; the 2D map fades away on top of it */
+.rm3d:not(.rm3d-on){pointer-events:none}
 .rm3d-canvas{position:absolute;inset:0}.rm3d-canvas canvas{display:block;touch-action:none}
 .rm3d .rm3d-labels{position:absolute;inset:0;pointer-events:none;z-index:3}
 .rm-bar{position:absolute;z-index:6;left:var(--space-2);top:var(--space-2);display:flex;align-items:center;gap:var(--space-1);padding:var(--space-half) var(--space-1) var(--space-half) var(--space-half);border-radius:var(--radius-pill);background:rgb(43 33 27 / .84);font-size:14px;backdrop-filter:blur(4px)}
@@ -1512,13 +1512,14 @@ img.staff-avatar-photo{display:block;border-radius:50%;object-fit:cover;backgrou
 @keyframes rm-sos{0%,100%{box-shadow:0 0 0 0 rgb(220 38 38 / .7),0 3px 10px rgb(0 0 0 / .3)}50%{box-shadow:0 0 0 10px rgb(220 38 38 / 0),0 3px 10px rgb(0 0 0 / .3)}}
 @media (prefers-reduced-motion:reduce){.rm-spin,.rm-pin-sos,.rm-chip-sos{animation:none}.rm2d,.rm3d{transition:none}}
 /* side panel (Card inset): everything the map leaves out */
-.rm-side{display:flex;flex-direction:column;gap:var(--space-2);max-height:clamp(520px,72vh,820px);overflow:auto;scrollbar-width:thin}
+.rm-side{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));align-content:start;gap:var(--space-2) var(--space-3);max-height:clamp(520px,72vh,820px);overflow:auto;scrollbar-width:thin}
+.rm-side>.rm-side-head,.rm-side>.rm-counts{grid-column:1/-1}
 .rm-side-head{display:grid;gap:var(--space-half)}
 .rm-side-head h3{font-family:var(--font-display,Georgia,serif);font-size:20px;font-weight:600;line-height:1.15}
 .rm-side-head p{color:var(--muted-foreground);font-size:12px}
 .rm-counts{display:flex;flex-wrap:wrap;gap:var(--space-1)}
 .rm-counts li,.rm-row-chips>span{display:inline-flex;align-items:center;gap:var(--space-half);font-size:12px}
-.rm-sec{display:grid;gap:var(--space-1)}
+.rm-sec{display:grid;align-content:start;gap:var(--space-1)}
 .rm-sec h4{color:var(--muted-foreground);font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase}
 .rm-sec ul{display:grid;gap:var(--space-half)}
 .rm-row{display:flex;width:100%;align-items:center;gap:var(--space-1);padding:var(--space-1);border:0;border-radius:var(--radius-control);background:transparent;color:inherit;font:inherit;font-size:13px;text-align:start;cursor:pointer;transition:background 160ms var(--ease)}
@@ -1531,7 +1532,7 @@ img.staff-avatar-photo{display:block;border-radius:50%;object-fit:cover;backgrou
 .rm-row-chips{display:flex;flex-wrap:wrap;gap:var(--space-1)}
 .rm-row-sos{background:var(--error-100);color:var(--error-800)}.rm-row-sos svg{width:18px;height:18px;flex:none}.rm-row-sos:hover{background:var(--error-100)}
 .rm-empty{display:flex;align-items:center;gap:var(--space-1);color:var(--muted-foreground);font-size:13px}.rm-empty svg{width:18px;height:18px;color:var(--success-600)}
-.rm-side>.ds-button,.rm-side>button:last-child{align-self:flex-start}
+.rm-side>button:last-child{grid-column:1/-1;justify-self:start}
 /* ───────── Smart resort (event engine, sensors, wristbands, autopilot, assistant) · 2026-11-29 ───────── */
 .heading-tools,.welcome-tools{display:flex;align-items:center;gap:10px;align-self:start}
 .welcome-hero>.welcome-tools{position:relative;z-index:2}
