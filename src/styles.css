@@ -1809,3 +1809,10 @@ button.tc-day:focus-visible{outline:2px solid var(--md-sky);outline-offset:-2px}
 .tc-bar.bar-unplaced{box-shadow:inset 0 0 0 1px var(--neutral-300)}
 .tc-bar.bar-blocked{justify-content:center;border-radius:999px;box-shadow:inset 0 0 0 1px var(--blocked-300,var(--neutral-300))}
 .tc-bar:hover{box-shadow:inset 0 0 0 1px var(--bar-line,transparent),var(--lift-1)}
+
+/* Form fields line up: optional hints sit beside the label, controls share one height */
+.form-grid label{align-content:start}
+.form-grid label:has(>.label-optional){grid-template-columns:auto minmax(0,1fr);column-gap:6px;align-items:baseline}
+.form-grid label:has(>.label-optional)>:not(.label-optional){grid-column:1/-1}
+.form-grid label>.label-optional{grid-row:1;grid-column:2;font-size:12px}
+.form-grid label>input:not([type=checkbox]):not([type=radio]),.form-grid label>select{height:40px}
