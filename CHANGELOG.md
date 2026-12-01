@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-01 · Guest requests: desk side only · @abdulsalahuddin94-dev
+- **What:** Removed the Guest requests card from this repo's staff phone app (`/m/rooms`) and its styles. The housekeeper's side of guest requests lives in the Marsa staff app (Eman's repo), which now shows them as one collapsed row with item pictures that opens a bottom sheet. Everything on the dashboard stays: Front Desk request list with items and pictures, front-desk Done, check-out bill extras, manager late alerts.
+- **Why:** Abdul: forget the mobile app in this repo, he meant the mobile app in Eman's repo only.
+- **Decisions:** None new. IA note updated.
+- **PR:** #PRNUM
+
 ## 2026-12-01 · Guest requests with items, pictures and the room bill · @abdulsalahuddin94-dev
 - **What:** Guest requests from the in-room QR page now carry items and quantities from the same catalogue, prices and pictures as the guest page in the Marsa staff app (new `src/lib/guest-services.ts`, 22 product pictures in `src/assets/guest/`). **Housekeeper phone** (`/m/rooms`): new **Guest requests** card above the room list on My Rooms: room, minutes ago, New / On the way / Late, each item with its picture and × quantity, the guest's note, "Pick up from the kitchen" / "Call maintenance" hints, one button On my way → Delivered; no prices. Phone alerts use the item names too. **Front Desk**: "Requests to housekeeping" shows the items with small pictures, "N min late", and front-desk asks (late checkout, taxi, wake-up) with a **Done** button; the reception bell lists new front-desk asks. **Check-out**: paid items delivered during the stay are on the bill ("Room request · 1 × Chicken machboos … QAR 85") and in the total. **Manager bell**: a request past its time (housekeeping 15 min, dining 35, repairs 30, front desk 10) shows as late with who has it. Room drawer lists open requests by item. Engine: the QR simulation now sends item baskets (towels and water, club sandwich, pillow and slippers, AC, late checkout, coffee and fruit, toiletries and bathrobe, taxi), about one in four is picked up late, and delivery posts paid items to `room.extras`. `VERSION` 13.
 - **Why:** Abdul asked to reflect the guest-request flow built in Eman's app in his housekeeping app and dashboard, with the same pictures so both stay consistent.
