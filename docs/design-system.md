@@ -86,10 +86,38 @@ Defined once in `statusMeta` (`src/lib/demo-data.ts`) and rendered by `StatusChi
 - Scale: h1 26px/1.25 · body 15px · label 13px · caption 12px. Tabular numbers for counts and times.
 - **Thmanyah only renders on machines that have it**: installed in the OS, or as `.woff2` files in the git-ignored `public/fonts/thmanyah/` (loaded on a local dev server only by `src/lib/local-fonts.ts`); everyone else (e.g. the Lovable link) sees Almarai / Markazi Text. Never commit font files (licence). See `decision-log.md`.
 
-## 5. Shape, depth, spacing
-- Radii: `--r-sm` 10 · `--r-md` 12 (tiles) · `--r-lg` 16 · `--r-xl` 20 · `--r-2xl` 24 (panels) · pills fully round.
-- Depth: `--hairline` (0.5px), `--lift-1`, `--lift-2`. No heavy borders, no glass on the shell.
-- Spacing: 4px base; panels pad 20–26px; desktop gutter 28px; mobile gutter 16px.
+## 5. Shape, depth, spacing: design tokens (PD-11, 2026-12-01)
+One set of tokens, defined once at the end of `src/styles.css` (§Design tokens). Never type a raw pixel value for spacing, card radius, card border or card shadow; use the token.
+
+| Token | Value | Use |
+|---|---|---|
+| `--space-1` | 8px | inside a group: list rows, gaps between small controls, icon ↔ text in a tile |
+| `--space-2` | 16px | card padding, gap between cards, between sections inside a card |
+| `--space-3` | 32px | page padding (desktop), hero padding |
+| `--space-half` | 4px | **exception, tight inline only**: title ↔ subtitle, icon ↔ label inside a chip or badge. Never between cards or sections. |
+| `--radius-card` | 24px | every Card on the page background |
+| `--radius-inset` | 16px | a Card inside a Card (table, wing group, AI check, filter box, stat tile) |
+| `--radius-control` | 12px | inputs, selects, small tags, icon tiles |
+| `--radius-pill` | 999px | buttons, chips, status pills |
+| `--card-border-width` / `--card-border-color` | 1px / `--border` | the one card border; states change only the colour token (e.g. over-target = `--error-500`) |
+| `--card-shadow` | `0 1px 2px rgb(20 35 63/.04), 0 4px 12px rgb(20 35 63/.06)` | the one card shadow; inset cards have none |
+| `--card-padding`, `--card-gap` | `--space-2` | card padding and the gap between cards |
+
+- Legacy names (`--r-sm/md/lg/xl/2xl`, `--lift-1`, `--hairline`) are aliases of the tokens above so old rules land on the same scale. Don't use them in new code.
+- Page rhythm: 32px around the page (16px on phones), 16px between cards, 16px inside cards.
+- Motion: `--ease` cubic-bezier(.2,.8,.2,1); keep it short and functional.
+
+### 5·1. Card: the one surface component
+`src/components/ui/card.tsx` → `.ds-card`. Every card, panel, KPI strip and tile on the desktop is a `Card`; nothing else draws a white rounded box.
+
+| Prop | Values | When |
+|---|---|---|
+| `variant` | `surface` (default) · `inset` | `inset` for a card inside a card: 16px radius, no shadow |
+| `padding` | `md` (16, default) · `none` · `sm` (8) · `lg` (32) | `none` when the card has its own header/body/table sections (they use 16); `sm` for compact stat tiles; `lg` for the hero only |
+| `tone` | `default` · `media` | `media` for photo or dark surfaces (welcome hero, staff timeline): hides the light border rim |
+| `asChild` | boolean | render as the child element (`section`, `article`, `button`, `li`) |
+
+`CardHeader`, `CardTitle`, `CardDescription`, `CardContent`, `CardFooter` use the same 16px padding. States (selected, over target, AI pass/fail) set `--card-border-color`; they never add a second ring or shadow. Converted on 2026-12-01: welcome hero, morning briefing, readiness ribbon, Rooms by wing, filters, staff timeline, Front Desk KPI band, booking calendar and wing groups, the four reception cards, bookings list and its summary tiles, Team tables, AI inspection tiles, accountability signals, Assignment pool and attendant columns, autopilot, Reports stat row and chart cards, Users table, room drawer AI check, minibar and guest-likes boxes, inspection history.
 - Motion: `--ease` cubic-bezier(.2,.8,.2,1); keep it short and functional.
 
 ## 6. Buttons
@@ -190,7 +218,7 @@ Room drawers use `RoomDrawerHeader` with photographs resolved by the existing fl
 Default · loading/skeleton · empty · error with retry · success feedback (toast via sonner).
 
 ## 9. Don'ts
-No native form controls and no second component for a job the design system already covers (PD-10, §7·3). No eyebrow/kicker labels above headings, no hero metric-card rows, no progress rings except the one readiness gauge in the welcome hero, no gradient text, no emoji icons, no real hotel logos or photos, no "Demo" labels, no claim that a PMS or server is connected.
+No native form controls and no second component for a job the design system already covers (PD-10, §7·3). No card that is not a `Card`, and no raw spacing, radius, border or shadow values on cards (PD-11, §5). No eyebrow/kicker labels above headings, no hero metric-card rows, no progress rings except the one readiness gauge in the welcome hero, no gradient text, no emoji icons, no real hotel logos or photos, no "Demo" labels, no claim that a PMS or server is connected.
 
 ## 10. Before merging UI changes
 Run `/impeccable critique` (or `polish`) on the changed screen and an Intent accessibility pass (see `AGENTS.md`). Check desktop at 1440px and mobile at 390px.

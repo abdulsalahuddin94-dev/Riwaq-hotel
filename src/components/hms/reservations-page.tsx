@@ -36,6 +36,7 @@ import { EmptyState } from "./demo-states";
 import { useDesktop } from "./desktop-shell";
 import { StatusChip } from "./status";
 import { bookingUi } from "./booking-dialogs";
+import { Card } from "@/components/ui/card";
 
 type Tab = "today" | "followup" | "upcoming" | "closed";
 /** The list shows the coming week; the Front Desk calendar shows everything after. */
@@ -106,7 +107,7 @@ export function BookingsList({ onShowOnCalendar }: { onShowOnCalendar: (id: stri
 
   return (
     <>
-      <section className="content-panel">
+      <Card asChild><section className="content-panel">
         <div className="section-heading">
           <div>
             <h2>Bookings</h2>
@@ -129,11 +130,11 @@ export function BookingsList({ onShowOnCalendar }: { onShowOnCalendar: (id: stri
             }[k];
             const I = meta.icon;
             return (
+              <Card asChild variant="inset" key={k}>
               <button
                 type="button"
                 role="radio"
                 aria-checked={tab === k}
-                key={k}
                 className={cn(
                   "res-summary-item",
                   tab === k && "res-summary-on",
@@ -150,6 +151,7 @@ export function BookingsList({ onShowOnCalendar }: { onShowOnCalendar: (id: stri
                   <small>{meta.hint}</small>
                 </span>
               </button>
+              </Card>
             );
           })}
         </div>
@@ -185,7 +187,7 @@ export function BookingsList({ onShowOnCalendar }: { onShowOnCalendar: (id: stri
               const last = res.followUps[res.followUps.length - 1];
               const canAssign = res.status === "expected" && res.arrivalDate <= DEMO_DATE;
               return (
-                <li key={res.id} className={cn("res-row", late && "res-row-late")}>
+                <Card asChild variant="inset" key={res.id}><li className={cn("res-row", late && "res-row-late")}>
                   <div className="res-when">
                     <strong>
                       {res.arrivalDate === DEMO_DATE ? "Today" : fmtDay(res.arrivalDate)}
@@ -281,7 +283,7 @@ export function BookingsList({ onShowOnCalendar }: { onShowOnCalendar: (id: stri
                       <CalendarDays aria-hidden="true" /> Calendar
                     </Button>
                   </div>
-                </li>
+                </li></Card>
               );
             })}
                 </ul>
@@ -289,7 +291,7 @@ export function BookingsList({ onShowOnCalendar }: { onShowOnCalendar: (id: stri
             ))}
           </div>
         )}
-      </section>
+      </section></Card>
       <FollowUpDialog id={followId} onClose={() => setFollowId(null)} />
     </>
   );
