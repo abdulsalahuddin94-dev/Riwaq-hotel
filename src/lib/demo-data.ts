@@ -540,7 +540,8 @@ type Planned = "READY" | "AWAITING" | "CLEANING" | "DIRTY" | "OCC_CLEAN" | "OCC_
 
 /** A guest request reception sends to housekeeping. Same types and states as the staff app's GuestRequest
  * (EmG38/hotel-hearth-ops): the room attendant acknowledges and completes it on the phone; reception only sees the status. */
-export type GuestRequestType = "towels" | "amenities" | "late_checkout" | "housekeeping" | "clean_now" | "other" | "dining" | "repair" | "front_desk";
+/** "emergency" = the guest pressed Emergency on the room page: it goes to the manager / security, never to housekeeping. */
+export type GuestRequestType = "towels" | "amenities" | "late_checkout" | "housekeeping" | "clean_now" | "other" | "dining" | "repair" | "front_desk" | "emergency";
 export type GuestRequestStatus = "pending" | "acknowledged" | "completed" | "cancelled";
 export type GuestRequest = {
   id: string;
@@ -572,6 +573,7 @@ export const guestRequestLabel: Record<GuestRequestType, string> = {
   dining: "In-room dining",
   repair: "Something not working",
   front_desk: "Front desk",
+  emergency: "Guest emergency",
 };
 
 /** A booking taken by reception (phone, email, walk-in). Same core fields as the staff app's Reservation
@@ -1129,7 +1131,11 @@ function seedRequests(rooms: Room[]): GuestRequest[] {
     { id: "GR-104", room: pick(1), type: "towels", note: "Two extra bath towels", requestedAt: DEMO_START - 12, requestedBy: "te", status: "pending", assignedTo: sup(pick(1)) },
     { id: "GR-103", room: pick(4), type: "late_checkout", note: "Guest leaves at 14:00, clean after", requestedAt: DEMO_START - 35, requestedBy: "dm", status: "acknowledged", assignedTo: sup(pick(4)), acknowledgedAt: DEMO_START - 30 },
     { id: "GR-102", room: pick(7), type: "amenities", note: "Baby cot and extra pillows", requestedAt: DEMO_START - 70, requestedBy: "te", status: "completed", assignedTo: sup(pick(7)), acknowledgedAt: DEMO_START - 66, completedAt: DEMO_START - 48 },
-    // From the in-room QR page, item by item (same catalogue as the guest page).
+    // From the in-room QR page, item by item (same catalogue as the guest page). One of every kind the page offers,
+    // so the demo shows each on the dashboard: housekeeping, dining, repair, front desk and an emergency.
+    { id: "GR-096", room: pick(22), type: "emergency", note: "Emergency button on the room page", requestedAt: DEMO_START - 3, requestedBy: GUEST_QR_ID, status: "acknowledged", assignedTo: null, acknowledgedAt: DEMO_START - 2, urgent: true, source: "guest" },
+    { id: "GR-095", room: pick(13), type: "repair", category: "repairs", items: [{ itemId: "ac", qty: 1 }], note: "Too warm, fan is noisy", requestedAt: DEMO_START - 8, requestedBy: GUEST_QR_ID, status: "pending", assignedTo: sup(pick(13)), source: "guest" },
+    { id: "GR-094", room: pick(16), type: "front_desk", category: "front_office", items: [{ itemId: "taxi", qty: 1 }], note: "To the airport at 15:30", requestedAt: DEMO_START - 4, requestedBy: GUEST_QR_ID, status: "pending", assignedTo: null, source: "guest" },
     { id: "GR-101", room: qrRoom(0, 13), type: "towels", category: "housekeeping", items: [{ itemId: "towels", qty: 2 }, { itemId: "water", qty: 2 }], note: "", requestedAt: DEMO_START - 22, requestedBy: GUEST_QR_ID, status: "pending", assignedTo: sup(qrRoom(0, 13)), source: "guest" },
     { id: "GR-100", room: qrRoom(1, 16), type: "dining", category: "dining", items: [{ itemId: "karak", qty: 2 }], note: "", requestedAt: DEMO_START - 12, requestedBy: GUEST_QR_ID, status: "acknowledged", assignedTo: sup(qrRoom(1, 16)), acknowledgedAt: DEMO_START - 6, source: "guest" },
     { id: "GR-099", room: pick(19), type: "amenities", category: "housekeeping", items: [{ itemId: "bathrobe", qty: 1 }], note: "", requestedAt: DEMO_START - 95, requestedBy: GUEST_QR_ID, status: "completed", assignedTo: sup(pick(19)), acknowledgedAt: DEMO_START - 91, completedAt: DEMO_START - 84, source: "guest" },

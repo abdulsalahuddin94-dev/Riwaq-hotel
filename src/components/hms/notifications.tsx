@@ -185,7 +185,19 @@ export function notificationItems(s: HmsState): NoteItem[] {
   }
   for (const q of s.requests) {
     const label = requestTitle(q);
-    if (frontDesk && q.category === "front_office" && q.status !== "completed" && q.status !== "cancelled") {
+    if (q.type === "emergency") {
+      // The guest pressed Emergency on the room page: top of both bells until someone marks it handled.
+      if (q.status === "completed" || q.status === "cancelled") continue;
+      items.push({
+        id: `req-${q.id}`,
+        rank: -1,
+        tone: "error",
+        icon: AlertTriangle,
+        title: `Guest emergency · Room ${q.room}`,
+        detail: `From the in-room page ${Math.max(0, now - q.requestedAt)} min ago · ${q.status === "acknowledged" ? "security on the way" : "send security"}`,
+        room: q.room,
+      });
+    } else if (frontDesk && q.category === "front_office" && q.status !== "completed" && q.status !== "cancelled") {
       items.push({
         id: `req-${q.id}`,
         rank: lateBy(q, now) ? 2 : 3,

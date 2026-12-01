@@ -2183,3 +2183,6 @@ button.tc-day:focus-visible{outline:2px solid var(--md-sky);outline-offset:-2px}
 .export-list-row{grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--space-2)}
 .export-list-row li{box-shadow:none!important}
 @media (max-width:1100px){.export-list-row{grid-template-columns:1fr}}
+/* Guest emergency from the room page: red row on top of Guest requests (icon + words + colour). */
+.req-emergency{background:var(--error-100);color:var(--error-800)}
+.request-list li.request-emergency{margin-inline:calc(var(--space-1) * -1);padding-inline:var(--space-1);border-radius:var(--space-1);background:var(--error-50)}
