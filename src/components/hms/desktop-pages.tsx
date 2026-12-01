@@ -129,18 +129,9 @@ export function BoardPage() {
   );
 }
 
-const BOARD_VIEW_KEY = "riwaq-board-view";
-/** Wings (default) or Map (2D, a wing opens in 3D). Remembered per browser as a convenience; Wings when storage is unavailable. */
+/** Wings or Map. The board always opens on Wings (owner, 2026-12-01): Map is a view you switch to, not a remembered default. */
 function useBoardView() {
-  const [view, setView] = useState<"wings" | "map">("wings");
-  useEffect(() => {
-    try { if (localStorage.getItem(BOARD_VIEW_KEY) === "map") setView("map"); } catch { /* storage blocked */ }
-  }, []);
-  const set = (v: "wings" | "map") => {
-    setView(v);
-    try { localStorage.setItem(BOARD_VIEW_KEY, v); } catch { /* storage blocked */ }
-  };
-  return [view, set] as const;
+  return useState<"wings" | "map">("wings");
 }
 
 function BoardContent() {

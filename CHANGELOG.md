@@ -5,6 +5,11 @@
 - **Why:** Abdul: update the request dialog and the dashboard data for the new guest-request details, simplify the reports, starting PIN of 4 digits then a new PIN at first mobile sign-in (to match the mobile app), call the job Housekeeper as in the mobile app, team members as cards, and in-room food included.
 - **Decisions:** Decision log rows added. PD-01 kept (job → photo → 4-digit PIN; the first sign-in adds one "choose your PIN" step). PD-10/PD-11 kept: `Card` (inset), `NumberField`, `TextField`, `SelectField`, `Button`, spacing tokens. Front Office still gets a temporary password for the dashboard.
 - **PR:** #45
+## 2026-12-01 · Live Board always opens on Wings · @abdulsalahuddin94-dev
+- **What:** Rooms by wing always opens on **Wings**. The browser no longer remembers Map as the last view (`riwaq-board-view` storage dropped); Map stays the second option of the switch.
+- **Why:** Abdul: he doesn't want the Map as the first thing he sees when he opens the board; Wings should be the default.
+- **Decisions:** Decision log row added. No UI change.
+- **PR:** #44
 
 ## 2026-12-01 · Guest requests: desk side only · @abdulsalahuddin94-dev
 - **What:** Removed the Guest requests card from this repo's staff phone app (`/m/rooms`) and its styles. The housekeeper's side of guest requests lives in the Marsa staff app (Eman's repo), which now shows them as one collapsed row with item pictures that opens a bottom sheet. Everything on the dashboard stays: Front Desk request list with items and pictures, front-desk Done, check-out bill extras, manager late alerts.
