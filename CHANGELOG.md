@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-01 · Single Edit booking action · @abdulsalahuddin94-dev
+- **What:** Combined the booking drawer's Change dates / Extend or shorten and Move or upgrade buttons into one full-width Edit booking button with the shared pencil icon.
+- **Why:** The owner requested one CTA for editing a booking instead of two buttons opening the same form.
+- **Decisions:** Reuses the existing combined dates, nights, room and upgrade form; no booking rules or calculations changed.
+- **PR:** Not opened from the Lovable session.
+
 ## 2026-12-01 · Refined booking side drawer · @abdulsalahuddin94-dev
 - **What:** Reorganized the booking drawer into a fixed guest identity header, scrolling stay details/rates/preferences/history, and a fixed action footer. Added guest initials, clear date columns, quiet fact rows, a sky-tinted total, and aligned shared controls.
 - **Why:** The owner requested a more polished drawer; the screenshot showed dense information and randomly wrapping actions.

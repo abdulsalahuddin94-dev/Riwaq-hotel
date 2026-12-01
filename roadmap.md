@@ -1,5 +1,7 @@
 # Roadmap — Riwaq demo
 
+- [x] Combine the booking drawer edit actions and verify dates and room editing in the shared form
+
 - [x] Refine the booking side drawer and verify its existing actions and independent scrolling
 
 - [x] Make the Front Desk corners much more rounded (cards, calendar, wing groups, bars, tiles)
