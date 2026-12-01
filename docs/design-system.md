@@ -161,16 +161,14 @@ One set of tokens, defined once at the end of `src/styles.css` (§Design tokens)
 - **Users table** (`.users-row`) and **one-time PIN reveal** (`.pin-reveal`): four large digit tiles, shown once.
 - **Reservation rows** (`.res-row`): time column, guest + details, room select + status chip, state pill, actions. Late rows get a soft warning wash plus the "Not arrived" pill.
 
-## 7·2. Live Board Map (3D, portrait; reworked 2026-12-01)
+## 7·2. Live Board Map (3D main view; reworked 2026-12-01)
 - **View switch** (`.board-view-switch`, a `.segmented` radiogroup): Wings (grid icon) | Map (`map`), next to Filters.
-- **Layout** (`.resort-map`): map stage in portrait (`aspect-ratio: 1000/1228`, 72vh, 520–820px) + side panel taking the rest (sections in 260px+ columns), 16px gap; the panel drops under the map below 1000px.
-- **Map stage**: `Card variant="inset" padding="none" tone="media"` (`.resort-map-stage`). Inside: the poster (`.rm-poster`, first frame of the 3D view, fades out once the live model draws), the canvas (`.rm3d-canvas`) and the labels layer.
-- **Overlay pills** (`.rm-bar`, `.rm-hint`, `.rm-loading`): light glass that matches the page: white 92%, `--border` hairline, soft shadow, `--radius-pill`, gaps from `--space-*`. Bar top-left holds `Button hmsSecondary` "All wings" (+ the wing as a back button when at a room) and the title in the display serif. Zoom: `Button hmsIcon` +/- bottom-right (`.rm-zoom`).
-- **Wing marker** (`.rm-pin`): white pill with a small caret on the wing: name (display serif) + one tag, "N to do" (list icon, warning tint) or "Ready" (check, success tint); SOS adds a red tag and a pulse. Click flies to the wing.
-- **Room chip** (`.rm-chip`): status icon + room number in the status tint, white rim; attendant initials (`.rm-initials`); brass ring when open or flown to; SOS red rim + pulse. Labels nudge to the nearest free spot and hide when their room is off screen.
-- **Camera**: overview tilted 22°, north up; wing 46°, turned 25°; room: in front of its facade at 56°, then the drawer opens.
-- **Room drawer from the map**: `SheetContent overlay="clear"` (no tint, no blur) so the room stays visible beside the drawer; everywhere else the drawer keeps the dimmed, blurred backdrop.
-- **Side panel** (`Card variant="inset"`, `.rm-side`): overview: SOS rows, each wing with its work-left `StatusChip`s, attendants on shift; wing: `StatusChip` counts, "Needs work" rooms with attendant, attendants here, back button. Rows are buttons (`.rm-row`).
+- **Wing buttons** (`.rm-wingbar`, radiogroup of `.rm-wingbtn`): white pills above the map: "All wings · N to do", then each wing with one tag: "N to do" (list icon, warning tint), "Ready" (check, success tint), SOS (red). The picked one is dark (`.rm-wingbtn-on`).
+- **Map stage**: `Card variant="inset" padding="none" tone="media"` (`.resort-map-stage`), full width, 74vh (520–880px). Inside: poster (`.rm-poster`, the live first frame, `object-fit: cover`), canvas, labels layer, hint pill (bottom-left) and `Button hmsIcon` zoom (bottom-right). Nothing else sits on the model.
+- **Wing drawer** (`Card variant="inset"`, `.rm-drawer`, 340px beside the map; under it below 1000px): wing name + description, close `Button hmsIcon`, `StatusChip` counts, every room as a row button (`.rm-row`: number, `StatusChip`, attendant or live line), attendants here. Hover/focus a row → that room glows on the model and gets its label; click → camera to the front of the room → room drawer.
+- **Room label** (`.rm-chip`): only for the hovered, flown-to or open room: status icon + number + status word, attendant initials, brass ring when open.
+- **Camera**: overview from the south at 56°, framed by height (any width shows the whole resort); wing 46°, turned 25°; room: in front of its facade at 56°.
+- **Room drawer from the map**: `SheetContent overlay="clear"` (no tint, no blur) so the room stays visible beside the drawer.
 - Status roof colours on the 3D buildings are not used (owner: looked cartoonish).
 ## 7·2. Added 2026-11-29 (smart resort, `smart-panels.tsx`)
 - **SOS banner** (`.sos-banner`): 2px terracotta border, pulsing SOS disc (stops under reduced motion), name + wing + room + time, Call / Send security / Resolved. Amber variant `.sos-banner-security` once security is on the way.

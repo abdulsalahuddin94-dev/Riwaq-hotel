@@ -1,15 +1,14 @@
 /*
-  Live Board → Map view: the resort in 3D, framed portrait, north up.
-  - Opens on a slightly tilted overview of the whole resort with one marker per wing. While the 3D model downloads,
-    a poster of that exact first frame stands in (public/maps/resort-overview.webp), so nothing jumps when it arrives.
-  - Picking a wing flies the camera to it at an angle and labels its rooms.
-  - Picking a room flies to just in front of it, then opens the room drawer (no blur, so the room stays visible).
-  Everything the map leaves out (work left per wing, rooms that need work, attendants, SOS) is in the side panel.
+  Live Board → Map view. The 3D resort is the main view: large, centred, nothing drawn over the model but the room
+  you are looking at. Everything else sits around it:
+  - Above: one button per wing (work left, SOS). Picking one flies the camera to the wing and opens the wing drawer.
+  - Side: the wing drawer lists every room of the wing. Hovering a row lights that room on the model; clicking it flies
+    the camera to the front of the room, then opens the usual room drawer (no blur, so the room stays visible).
+  While the model downloads, a poster of its exact first frame (public/maps/resort-overview.webp) stands in.
   Status is always icon + words, never colour alone.
 */
-import type { ReactNode } from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowBack, CheckCircle2, ClipboardList, Minus, Plus, Progress, Sos, TouchApp } from "./msym";
+import { CheckCircle2, ClipboardList, Minus, Plus, Progress, Sos, TouchApp, X } from "./msym";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { StatusChip } from "./status";
@@ -54,7 +53,8 @@ export function ResortMapView({
   openRoom?: string | null;
 }) {
   const [wing, setWing] = useState<number | null>(null); // null = whole resort
-  const [hover, setHover] = useState<number | null>(null);
+  const [hoverWing, setHoverWing] = useState<number | null>(null);
+  const [hoverRoom, setHoverRoom] = useState<string | null>(null);
   const [goRoom, setGoRoom] = useState<{ num: string; seq: number } | null>(null); // fly to this room, then open it
   const stOf = useCallback((r: Room) => displayStatus(r, s.settings), [s.settings]);
 
@@ -76,53 +76,81 @@ export function ResortMapView({
     for (const mk of markers) if (mk.line.room && mk.line.kind !== "idle") m.set(mk.line.room, mk);
     return m;
   }, [markers]);
-  const sosWings = new Set(
-    markers
-      .filter((m) => m.line.kind === "sos" && m.line.room)
-      .map((m) => s.rooms.find((r) => r.number === m.line.room)?.floor)
-      .filter((f): f is number => f !== undefined),
-  );
+  const floorOf = (num: string | undefined) => s.rooms.find((r) => r.number === num)?.floor;
+  const sosWings = new Set(markers.filter((m) => m.line.kind === "sos").map((m) => floorOf(m.line.room)).filter((f): f is number => f !== undefined));
 
-  const pickWing = (n: number | null) => { setGoRoom(null); setWing(n); };
+  const pickWing = (n: number | null) => { setGoRoom(null); setHoverRoom(null); setWing(n); };
   const pickRoom = (num: string) => {
-    const room = s.rooms.find((r) => r.number === num);
-    if (!room) return;
-    setWing(room.floor);
+    const f = floorOf(num);
+    if (f === undefined) return;
+    setWing(f);
     setGoRoom({ num, seq: Date.now() });
   };
 
   return (
     <div className="resort-map" onKeyDown={(e) => { if (e.key === "Escape" && wing !== null) { e.stopPropagation(); pickWing(null); } }}>
-      <Card variant="inset" padding="none" tone="media" className="resort-map-stage">
-        <Resort3D
-          wing={wing}
-          goRoom={goRoom}
-          byWing={byWing}
-          stOf={stOf}
-          isMatch={isMatch}
-          staffAt={staffAt}
-          sosWings={sosWings}
-          hover={hover}
-          setHover={setHover}
-          onWing={pickWing}
-          onOpen={onOpen}
-          openRoom={openRoom ?? null}
-        />
-      </Card>
+      <div className="rm-wingbar" role="radiogroup" aria-label="Wings on the map">
+        <button type="button" role="radio" aria-checked={wing === null} className={cn("rm-wingbtn", wing === null && "rm-wingbtn-on")} onClick={() => pickWing(null)}>
+          <span className="rm-wingbtn-name">All wings</span>
+          <span className="rm-wingbtn-meta">{s.rooms.filter((r) => TODO.includes(stOf(r))).length} to do</span>
+        </button>
+        {mapLayout.wings.map((w) => {
+          const todo = (byWing.get(w.no) ?? []).filter((r) => TODO.includes(stOf(r))).length;
+          const sos = sosWings.has(w.no);
+          return (
+            <button
+              key={w.no}
+              type="button"
+              role="radio"
+              aria-checked={wing === w.no}
+              className={cn("rm-wingbtn", wing === w.no && "rm-wingbtn-on", sos && "rm-wingbtn-sos")}
+              onClick={() => pickWing(w.no)}
+              onMouseEnter={() => setHoverWing(w.no)}
+              onMouseLeave={() => setHoverWing(null)}
+              onFocus={() => setHoverWing(w.no)}
+              onBlur={() => setHoverWing(null)}
+            >
+              <span className="rm-wingbtn-name">{wingLabel(w.no)}</span>
+              {sos ? <span className="rm-pin-tag rm-tag-sos"><Sos aria-hidden="true" />SOS</span> : null}
+              {todo ? <span className="rm-pin-tag rm-tag-todo"><ClipboardList aria-hidden="true" />{todo} to do</span>
+                : <span className="rm-pin-tag rm-tag-ready"><CheckCircle2 aria-hidden="true" />Ready</span>}
+            </button>
+          );
+        })}
+      </div>
 
-      <SidePanel
-        s={s}
-        wing={wing}
-        byWing={byWing}
-        stOf={stOf}
-        isMatch={isMatch}
-        markers={markers}
-        hover={hover}
-        setHover={setHover}
-        onWing={pickWing}
-        onOpen={pickRoom}
-        onBack={() => pickWing(null)}
-      />
+      <div className={cn("resort-map-body", wing !== null && "resort-map-body-open")}>
+        <Card variant="inset" padding="none" tone="media" className="resort-map-stage">
+          <Resort3D
+            wing={wing}
+            goRoom={goRoom}
+            hoverWing={hoverWing}
+            hoverRoom={hoverRoom}
+            byWing={byWing}
+            stOf={stOf}
+            isMatch={isMatch}
+            staffAt={staffAt}
+            onWing={pickWing}
+            onOpen={onOpen}
+            openRoom={openRoom ?? null}
+          />
+        </Card>
+        {wing !== null ? (
+          <WingDrawer
+            wing={wing}
+            rooms={byWing.get(wing) ?? []}
+            staff={s.staff}
+            stOf={stOf}
+            isMatch={isMatch}
+            markers={markers}
+            staffAt={staffAt}
+            active={openRoom ?? goRoom?.num ?? null}
+            setHoverRoom={setHoverRoom}
+            onRoom={pickRoom}
+            onClose={() => pickWing(null)}
+          />
+        ) : null}
+      </div>
     </div>
   );
 }
@@ -130,17 +158,16 @@ export function ResortMapView({
 /* ───────────────────────── the 3D map ───────────────────────── */
 
 function Resort3D({
-  wing, goRoom, byWing, stOf, isMatch, staffAt, sosWings, hover, setHover, onWing, onOpen, openRoom,
+  wing, goRoom, hoverWing, hoverRoom, byWing, stOf, isMatch, staffAt, onWing, onOpen, openRoom,
 }: {
   wing: number | null;
   goRoom: { num: string; seq: number } | null;
+  hoverWing: number | null;
+  hoverRoom: string | null;
   byWing: Map<number, Room[]>;
   stOf: (r: Room) => RoomStatus;
   isMatch: (r: Room) => boolean;
   staffAt: Map<string, Marker>;
-  sosWings: Set<number>;
-  hover: number | null;
-  setHover: (n: number | null) => void;
   onWing: (n: number | null) => void;
   onOpen: (num: string) => void;
   openRoom: string | null;
@@ -149,14 +176,13 @@ function Resort3D({
   const stage = useRef<HTMLDivElement>(null);
   const engineRef = useRef<ResortMapEngine | null>(null);
   const roomEls = useRef(new Map<string, HTMLElement>());
-  const pinEls = useRef(new Map<number, HTMLElement>());
   const [ready, setReady] = useState(false); // live 3D is drawing (poster faded out)
   const [failed, setFailed] = useState(false);
   const [pct, setPct] = useState(0);
   const [atRoom, setAtRoom] = useState<string | null>(null);
+  const [moving, setMoving] = useState(false);
   const atRoomRef = useRef(atRoom);
   atRoomRef.current = atRoom;
-  const [moving, setMoving] = useState(false);
   const cbs = useRef({ onOpen, onWing });
   cbs.current = { onOpen, onWing };
   const wingRef = useRef(wing);
@@ -191,28 +217,29 @@ function Resort3D({
     return () => { alive = false; clearInterval(iv); engineRef.current?.unmount(); };
   }, [go]);
 
-  // wing picked (or back to the whole resort); a picked room flies straight to that room instead
+  // wing picked (or back to the whole resort); a picked room flies straight to that room instead.
+  // Waits two frames so the canvas has its new width (the wing drawer opens beside it) before framing.
   useEffect(() => {
     const e = engineRef.current;
     if (!ready || !e) return;
     const room = goRoom && goRoom !== lastRoom.current ? goRoom : null;
-    if (room) { lastRoom.current = room; go(room.num); return; }
-    // already there (e.g. the click came from the model itself): don't restart the flight
-    if (e.focusedWing() === wing && !atRoomRef.current) return;
-    setAtRoom(null);
-    e.focusWing(wing, true);
+    let r1 = 0, r2 = 0;
+    r1 = requestAnimationFrame(() => { r2 = requestAnimationFrame(() => {
+      if (room) { lastRoom.current = room; go(room.num); return; }
+      if (e.focusedWing() === wing && !atRoomRef.current) return; // already there (the click came from the model)
+      setAtRoom(null);
+      e.focusWing(wing, true);
+    }); });
+    return () => { cancelAnimationFrame(r1); cancelAnimationFrame(r2); };
   }, [wing, goRoom, ready, go]);
   useEffect(() => { if (ready) engineRef.current?.setSelectedRoom(openRoom); }, [openRoom, ready]);
-  useEffect(() => { if (ready) engineRef.current?.setHoverWing(wing === null ? hover : null); }, [hover, wing, ready]);
+  useEffect(() => { if (ready) engineRef.current?.setHoverWing(wing === null ? hoverWing : null); }, [hoverWing, wing, ready]);
+  useEffect(() => { if (ready) engineRef.current?.setHoverRoom(hoverRoom); }, [hoverRoom, ready]);
 
   function place(e: ResortMapEngine) {
     const mv = e.isMoving();
     setMoving((m) => (m === mv ? m : mv));
     const items: Item[] = [];
-    for (const [no, el] of pinEls.current) {
-      const at = e.wingSpots(no)[0];
-      items.push({ el, p: at && !mv ? e.project(at) : null, main: true });
-    }
     for (const [num, el] of roomEls.current) {
       const at = e.roomAnchor(num);
       items.push({ el, p: at && !mv ? e.project(at) : null, main: true });
@@ -220,40 +247,15 @@ function Resort3D({
     layout(items, stage.current);
   }
 
-  const rooms = wing !== null ? byWing.get(wing) ?? [] : [];
+  // only the rooms being looked at get a label, so the model stays clear
+  const shown = new Set([hoverRoom, openRoom, atRoom].filter((n): n is string => !!n));
+  const labelled = wing !== null ? (byWing.get(wing) ?? []).filter((r) => shown.has(r.number)) : [];
   return (
     <div className={cn("rm3d", ready && "rm3d-on")} ref={stage}>
       <img className="rm-poster" src={MAP_POSTER} alt="" draggable={false} decoding="async" fetchPriority="high" />
       <div className="rm3d-canvas" ref={host} />
       <div className="rm3d-labels">
-        {/* whole resort: one marker per wing. Before the model arrives they sit where the poster shows each wing. */}
-        {wing === null && mapLayout.wings.map((w) => {
-          const list = byWing.get(w.no) ?? [];
-          const todo = list.filter((r) => TODO.includes(stOf(r))).length;
-          const sos = sosWings.has(w.no);
-          return (
-            <button
-              key={w.no}
-              type="button"
-              className={cn("rm-pin", !ready && "rm-pin-static", hover === w.no && "rm-pin-on", sos && "rm-pin-sos")}
-              style={ready ? undefined : { left: `${w.pin[0] * 100}%`, top: `${w.pin[1] * 100}%` }}
-              ref={(el) => { if (el) pinEls.current.set(w.no, el); else pinEls.current.delete(w.no); }}
-              onClick={() => onWing(w.no)}
-              onMouseEnter={() => setHover(w.no)}
-              onMouseLeave={() => setHover(null)}
-              onFocus={() => setHover(w.no)}
-              onBlur={() => setHover(null)}
-              aria-label={`${wingLabel(w.no)}: ${sos ? "SOS, " : ""}${todo ? `${todo} rooms to do` : "all ready"}. Show this wing`}
-            >
-              <b>{wingLabel(w.no).replace(" Wing", "")}</b>
-              {sos ? <span className="rm-pin-tag rm-tag-sos"><Sos aria-hidden="true" />SOS</span> : null}
-              {todo ? <span className="rm-pin-tag rm-tag-todo"><ClipboardList aria-hidden="true" />{todo} to do</span>
-                : <span className="rm-pin-tag rm-tag-ready"><CheckCircle2 aria-hidden="true" />Ready</span>}
-            </button>
-          );
-        })}
-        {/* one wing: a chip per room (status icon + number, attendant initials) */}
-        {ready && rooms.map((r) => {
+        {ready && labelled.map((r) => {
           const st = stOf(r), meta = statusMeta[st], Icon = meta.icon;
           const who = staffAt.get(r.number);
           return (
@@ -263,39 +265,25 @@ function Resort3D({
               className={cn("rm-chip", meta.className, (openRoom === r.number || atRoom === r.number) && "rm-chip-open", !isMatch(r) && "rm-dim", who?.line.kind === "sos" && "rm-chip-sos")}
               ref={(el) => { if (el) roomEls.current.set(r.number, el); else roomEls.current.delete(r.number); }}
               onClick={() => go(r.number)}
-              onMouseEnter={() => engineRef.current?.setHoverRoom(r.number)}
-              onMouseLeave={() => engineRef.current?.setHoverRoom(null)}
-              title={`Room ${r.number} · ${meta.label}${who ? ` · ${who.staff.name}` : ""}`}
               aria-label={`Room ${r.number}, ${meta.label}${who ? `, ${who.line.text}` : ""}. Open room details`}
             >
               <Icon aria-hidden="true" /><bdi>{r.number}</bdi>
+              <span className="rm-chip-word">{meta.label}</span>
               {who ? <span className="rm-initials">{who.staff.initials}</span> : null}
             </button>
           );
         })}
       </div>
 
-      {wing !== null ? (
-        <div className="rm-bar">
-          <Button variant="hmsSecondary" size="hmsSm" onClick={() => onWing(null)}><ArrowBack aria-hidden="true" /> All wings</Button>
-          {atRoom ? (
-            <Button variant="hmsSecondary" size="hmsSm" onClick={() => { setAtRoom(null); engineRef.current?.focusWing(wing, true); }}>
-              {wingLabel(wing)}
-            </Button>
-          ) : null}
-          <span className="rm-bar-title">{atRoom ? `Room ${atRoom}` : wingLabel(wing)}</span>
-        </div>
-      ) : null}
-
       {!ready ? (
         <p className="rm-loading" role="status">
-          {failed ? "3D could not open on this device. The side panel still shows everything."
+          {failed ? "3D could not open on this device. The wing list still shows every room."
             : <><Progress className="rm-spin" aria-hidden="true" /> Loading 3D{pct > 0 && pct < 1 ? ` · ${Math.round(pct * 100)}%` : ""}</>}
         </p>
       ) : (
         <p className={cn("rm-hint", moving && "rm-hint-quiet")}>
           <TouchApp aria-hidden="true" />
-          {wing === null ? "Pick a wing · drag to turn" : "Pick a room for its details · drag to turn · Esc for all wings"}
+          {wing === null ? "Pick a wing above or on the model · drag to turn" : "Pick a room in the list or on the model · drag to turn · Esc for all wings"}
         </p>
       )}
       {ready ? (
@@ -308,132 +296,77 @@ function Resort3D({
   );
 }
 
-/* ───────────────────────── side panel: what the map leaves out ───────────────────────── */
+/* ───────────────────────── wing drawer: the wing's rooms beside the map ───────────────────────── */
 
-function SidePanel({
-  wing, byWing, stOf, isMatch, markers, hover, setHover, onWing, onOpen, onBack,
+function WingDrawer({
+  wing, rooms, staff, stOf, isMatch, markers, staffAt, active, setHoverRoom, onRoom, onClose,
 }: {
-  s: HmsState;
-  wing: number | null;
-  byWing: Map<number, Room[]>;
+  wing: number;
+  staff: Staff[];
+  rooms: Room[];
   stOf: (r: Room) => RoomStatus;
   isMatch: (r: Room) => boolean;
   markers: Marker[];
-  hover: number | null;
-  setHover: (n: number | null) => void;
-  onWing: (n: number) => void;
-  onOpen: (num: string) => void;
-  onBack: () => void;
+  staffAt: Map<string, Marker>;
+  active: string | null;
+  setHoverRoom: (num: string | null) => void;
+  onRoom: (num: string) => void;
+  onClose: () => void;
 }) {
-  const counts = (rooms: Room[]) => {
-    const c = new Map<RoomStatus, number>();
-    for (const r of rooms) c.set(stOf(r), (c.get(stOf(r)) ?? 0) + 1);
-    return ORDER.filter((k) => c.get(k)).map((k) => [k, c.get(k)!] as const);
-  };
-  const sos = markers.filter((m) => m.line.kind === "sos");
-  const all = [...byWing.values()].flat();
-
-  if (wing !== null) {
-    const rooms = byWing.get(wing) ?? [];
-    const work = rooms.filter((r) => TODO.includes(stOf(r))).sort((a, b) => ORDER.indexOf(stOf(a)) - ORDER.indexOf(stOf(b)));
-    const here = markers.filter((m) => m.line.room?.startsWith(String(wing)));
-    return (
-      <Card variant="inset" className="rm-side" aria-label={`${wingLabel(wing)} details`}>
-        <header className="rm-side-head">
+  const counts = new Map<RoomStatus, number>();
+  for (const r of rooms) counts.set(stOf(r), (counts.get(stOf(r)) ?? 0) + 1);
+  const sorted = [...rooms].sort((a, b) => ORDER.indexOf(stOf(a)) - ORDER.indexOf(stOf(b)) || a.number.localeCompare(b.number));
+  const nums = new Set(rooms.map((r) => r.number));
+  const here = markers.filter((m) => m.line.room && nums.has(m.line.room));
+  const nameOf = (id: string | null) => staff.find((p) => p.id === id)?.name;
+  return (
+    <Card variant="inset" className="rm-drawer" aria-label={`${wingLabel(wing)} rooms`}>
+      <header className="rm-drawer-head">
+        <div>
           <h3>{wingLabel(wing)}</h3>
           <p>{mapLayout.wings.find((w) => w.no === wing)?.description} · {rooms.length} rooms</p>
-        </header>
-        <ul className="rm-counts">{counts(rooms).map(([k, n]) => <li key={k}><StatusChip status={k} compact /><b>{n}</b></li>)}</ul>
-        <SideSection title={work.length ? `Needs work · ${work.length}` : "Needs work"}>
-          {work.length ? work.map((r) => {
-            const who = markers.find((m) => m.staff.id === r.attendant);
-            return (
-              <li key={r.number}>
-                <button type="button" className={cn("rm-row", !isMatch(r) && "rm-dim")} onClick={() => onOpen(r.number)}>
-                  <bdi className="rm-row-num">{r.number}</bdi>
-                  <StatusChip status={stOf(r)} compact />
-                  <small>{who?.staff.name ?? "Unassigned"}</small>
-                </button>
-              </li>
-            );
-          }) : <li className="rm-empty"><CheckCircle2 aria-hidden="true" /> Every room is ready or occupied</li>}
-        </SideSection>
-        <StaffList title="Attendants here" list={here} onOpen={onOpen} />
-        <Button variant="hmsGhost" size="hmsSm" onClick={onBack}><ArrowBack aria-hidden="true" /> All wings</Button>
-      </Card>
-    );
-  }
-
-  return (
-    <Card variant="inset" className="rm-side" aria-label="Resort details">
-      <header className="rm-side-head">
-        <h3>Marsa Dhahab</h3>
-        <p>{mapLayout.wings.length} wings · {all.length} rooms · {all.filter((r) => TODO.includes(stOf(r))).length} to do</p>
+        </div>
+        <Button variant="hmsGhost" size="hmsIcon" aria-label="Close wing" onClick={onClose}><X aria-hidden="true" /></Button>
       </header>
-      {sos.length ? (
-        <SideSection title="SOS">
-          {sos.map((m) => (
-            <li key={m.staff.id}>
-              <button type="button" className="rm-row rm-row-sos" onClick={() => m.line.room && onOpen(m.line.room)}>
-                <Sos aria-hidden="true" /><b>{m.staff.name}</b><small>{m.line.text}</small>
-              </button>
-            </li>
-          ))}
-        </SideSection>
-      ) : null}
-      <SideSection title="Wings">
-        {mapLayout.wings.map((w) => {
-          const rooms = byWing.get(w.no) ?? [];
-          const c = counts(rooms).filter(([k]) => TODO.includes(k));
+      <ul className="rm-counts">{ORDER.filter((k) => counts.get(k)).map((k) => <li key={k}><StatusChip status={k} compact /><b>{counts.get(k)}</b></li>)}</ul>
+      <ul className="rm-rooms" onMouseLeave={() => setHoverRoom(null)}>
+        {sorted.map((r) => {
+          const who = staffAt.get(r.number);
           return (
-            <li key={w.no}>
+            <li key={r.number}>
               <button
                 type="button"
-                className={cn("rm-row rm-row-wing", hover === w.no && "rm-row-on")}
-                onClick={() => onWing(w.no)}
-                onMouseEnter={() => setHover(w.no)}
-                onMouseLeave={() => setHover(null)}
-                onFocus={() => setHover(w.no)}
-                onBlur={() => setHover(null)}
+                className={cn("rm-row", active === r.number && "rm-row-on", !isMatch(r) && "rm-dim", who?.line.kind === "sos" && "rm-row-sos")}
+                onMouseEnter={() => setHoverRoom(r.number)}
+                onFocus={() => setHoverRoom(r.number)}
+                onBlur={() => setHoverRoom(null)}
+                onClick={() => onRoom(r.number)}
               >
-                <span className="rm-row-title"><b>{wingLabel(w.no)}</b><small>{rooms[0]?.number}–{rooms[rooms.length - 1]?.number}</small></span>
-                <span className="rm-row-chips">
-                  {c.length ? c.map(([k, n]) => <span key={k}><StatusChip status={k} compact /><b>{n}</b></span>)
-                    : <span><StatusChip status="READY" compact /></span>}
-                </span>
+                <bdi className="rm-row-num">{r.number}</bdi>
+                <StatusChip status={stOf(r)} compact />
+                <small>{who ? who.line.text : nameOf(r.attendant) ?? ""}</small>
               </button>
             </li>
           );
         })}
-      </SideSection>
-      <StaffList title="Attendants on shift" list={markers} onOpen={onOpen} />
+      </ul>
+      {here.length ? (
+        <section className="rm-sec">
+          <h4>Attendants here · {here.length}</h4>
+          <ul>
+            {here.map(({ staff, line }) => (
+              <li key={staff.id}>
+                <button type="button" className={cn("rm-row", line.kind === "sos" && "rm-row-sos")} onClick={() => line.room && onRoom(line.room)} onMouseEnter={() => setHoverRoom(line.room ?? null)}>
+                  <span className="rm-initials">{staff.initials}</span>
+                  <b>{staff.name.split(" ")[0]}</b>
+                  <small>{line.text}</small>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
     </Card>
-  );
-}
-
-function SideSection({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <section className="rm-sec">
-      <h4>{title}</h4>
-      <ul>{children}</ul>
-    </section>
-  );
-}
-
-function StaffList({ title, list, onOpen }: { title: string; list: Marker[]; onOpen: (n: string) => void }) {
-  if (!list.length) return null;
-  return (
-    <SideSection title={`${title} · ${list.length}`}>
-      {list.map(({ staff, line }) => (
-        <li key={staff.id}>
-          <button type="button" className={cn("rm-row", line.kind === "sos" && "rm-row-sos")} onClick={() => line.room && onOpen(line.room)} disabled={!line.room}>
-            <span className="rm-initials">{staff.initials}</span>
-            <b>{staff.name.split(" ")[0]}</b>
-            <small>{line.text}</small>
-          </button>
-        </li>
-      ))}
-    </SideSection>
   );
 }
 
