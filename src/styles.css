@@ -466,7 +466,6 @@ h1,h2,h3,.desktop-title-group h1{letter-spacing:-.018em}
 .kpi-item-on{box-shadow:0 0 0 2px var(--brass-500),var(--lift-1)!important}
 .kpi-icon{border-radius:var(--r-md)}
 .occupancy-kpi{background:linear-gradient(160deg,var(--success-100),#fff)}
-.board-panel,.content-panel,.filter-panel,.timeline-panel{border:0;border-radius:var(--r-2xl);box-shadow:var(--lift-1),var(--hairline)}
 .board-panel-ops>.section-heading{border-bottom:0;padding:24px 26px 8px}
 .section-heading h2{font-size:19px;font-weight:650}
 .floor-block{padding:14px 26px 18px;border-bottom:0}
@@ -479,19 +478,15 @@ h1,h2,h3,.desktop-title-group h1{letter-spacing:-.018em}
 .filter-group select{border:0;border-radius:var(--r-sm);background:oklch(0.26 0.025 46 / .06)}
 
 /* ── Lists & cards ── */
-.fd-counter,.fd-tile,.report-card,.settings-card,.work-order-list article,.alert-item,.assign-column,.ai-grid article,.signal-list button,.queue-list button,.mini-kpis>div{border:0!important;box-shadow:var(--lift-1),var(--hairline)}
+.fd-counter,.fd-tile,.report-card,.settings-card,.work-order-list article,.alert-item,.queue-list button{border:0!important;box-shadow:var(--lift-1),var(--hairline)}
 .fd-counter{border-radius:var(--r-xl)}.fd-counter-on{box-shadow:0 0 0 2px var(--brass-500),var(--lift-1)!important}
 .fd-tile{border-radius:var(--r-lg)}.fd-tile:hover,.settings-card:hover,.wo-row:hover{box-shadow:var(--lift-2),var(--hairline)}
 .fd-tile-ready{box-shadow:0 0 0 1px oklch(0.56 0.09 150 / .35),var(--lift-1)!important}
 .report-card,.settings-card{border-radius:var(--r-2xl);padding:24px}
-.work-order-list article,.alert-item,.signal-list button,.queue-list button{border-radius:var(--r-lg)}
+.work-order-list article,.alert-item,.queue-list button{border-radius:var(--r-lg)}
 .alert-warning{box-shadow:inset 4px 0 0 var(--warning-500),var(--lift-1),var(--hairline)!important}.alert-error{box-shadow:inset 4px 0 0 var(--error-500),var(--lift-1),var(--hairline)!important}.alert-dnd{box-shadow:inset 4px 0 0 var(--dnd-500),var(--lift-1),var(--hairline)!important}
-.queue-panel{box-shadow:0 0 0 1px var(--warning-500),var(--lift-1)!important}
-.assign-column{border-radius:var(--r-xl)}.assign-over{box-shadow:0 0 0 1.5px var(--error-500),var(--lift-1)!important}.assign-target{box-shadow:0 0 0 1.5px var(--brass-300),var(--lift-1)!important}
 .assign-chip{border-radius:var(--r-sm)}
-.ai-grid article{border-radius:var(--r-xl)}
-.mini-kpis>div{border-radius:var(--r-md)}
-.data-table,.dialog-table,.report-table-wrap{border:0;border-radius:var(--r-lg);box-shadow:var(--hairline)}
+.dialog-table,.report-table-wrap{border:0;border-radius:var(--r-lg);box-shadow:var(--hairline)}
 .table-header,.dt-head{background:oklch(0.26 0.025 46 / .035)}
 .priority{border-radius:var(--r-md)}
 .wo-state,.credit-pill{border-radius:999px}
@@ -749,7 +744,6 @@ main:focus{outline:none}
 .fd-tile,.fd-tile-ready{background:#fff!important;box-shadow:0 0 0 1px oklch(0.26 0.025 46 / .1)!important}
 .fd-tile:hover{box-shadow:0 0 0 1px var(--brass-400),var(--lift-2)!important}
 .fd-tile strong{font-size:20px}
-.queue-panel{box-shadow:var(--lift-1),var(--hairline)!important}
 
 /* Arrivals timeline */
 .arrivals-panel{margin-bottom:20px}
@@ -1927,3 +1921,107 @@ button.tc-day:focus-visible{outline:2px solid var(--md-sky);outline-offset:-2px}
 .ds-tab-count{min-width:20px;height:20px;padding:0 6px;border-radius:999px;background:var(--error-500,#dc2626);color:#fff;font:700 11.5px/20px var(--font-sans);text-align:center}
 @media (max-width:1000px){.fd-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:100%}.fd-actions button:last-child{grid-column:1/-1}}
 @media (prefers-reduced-motion:reduce){.ds-tab{transition:none}}
+
+/* ═════════════ Design tokens: spacing, radius, border, shadow (PD-11) ═════════════
+   The ONLY layout spacing and card-surface values in the product. Owner rule (2026-12-01):
+   spacing is 8 / 16 / 32, one card radius, one card border, one card shadow.
+   Every card, panel, KPI strip and tile is the design-system Card (src/components/ui/card.tsx),
+   which renders .ds-card. Never give a card its own radius, border, shadow or padding:
+   change the token here instead. See docs/design-system.md §2·4 and docs/protected-decisions.md PD-11. */
+:root{
+  /* Spacing scale */
+  --space-half:4px;  /* tight inline only: icon ↔ label, title ↔ subtitle, inside chips/badges */
+  --space-1:8px;     /* inside a group: rows of a list, gaps between small controls */
+  --space-2:16px;    /* card padding, gap between cards, between sections inside a card */
+  --space-3:32px;    /* page padding, hero padding */
+  /* Radius scale */
+  --radius-card:24px;   /* every Card on the page background */
+  --radius-inset:16px;  /* a Card inside a Card (table, wing group, AI check, filter box) */
+  --radius-control:12px;/* inputs, selects, small tags, icon tiles */
+  --radius-pill:999px;  /* buttons, chips, status pills */
+  /* Card surface */
+  --card-border-width:1px;
+  --card-border-color:var(--border);
+  --card-shadow:0 1px 2px rgb(20 35 63 / .04),0 4px 12px rgb(20 35 63 / .06);
+  --card-padding:var(--space-2);
+  --card-gap:var(--space-2);
+  /* Legacy names, kept so older rules land on the same scale. Do not use in new code. */
+  --r-2xl:var(--radius-card);--r-xl:var(--radius-card);--r-lg:var(--radius-inset);--r-md:var(--radius-control);--r-sm:var(--radius-control);
+  --lift-1:var(--card-shadow);
+  --hairline:0 0 0 var(--card-border-width) var(--card-border-color);
+}
+
+/* Card: one recipe. Background stays overridable (:where = no specificity) so tinted states keep their tint. */
+:where(.ds-card){background:var(--card);color:var(--card-foreground)}
+.ds-card.ds-card{border:var(--card-border-width) solid var(--card-border-color);border-radius:var(--radius-card);box-shadow:var(--card-shadow);padding:var(--card-padding)}
+.ds-card.ds-card-inset{border-radius:var(--radius-inset);box-shadow:none}
+.ds-card.ds-card[data-pad="none"]{padding:0}
+.ds-card.ds-card[data-pad="sm"]{padding:var(--space-1)}
+.ds-card.ds-card[data-pad="lg"]{padding:var(--space-3)}
+.ds-card.ds-card[data-tone="media"]{--card-border-color:transparent}
+.ds-card-header{display:grid;gap:var(--space-half);padding:var(--card-padding);border-bottom:var(--card-border-width) solid var(--card-border-color)}
+.ds-card-title{margin:0;font-size:var(--fs-h3);line-height:1.4}
+.ds-card-description{margin:0;color:var(--muted-foreground);font-size:var(--fs-caption)}
+.ds-card-body{padding:var(--card-padding)}
+.ds-card-footer{display:flex;align-items:center;gap:var(--space-1);padding:var(--card-padding);border-top:var(--card-border-width) solid var(--card-border-color)}
+
+/* Card states change the border colour token only, never add a second ring or shadow. */
+.ds-card.assign-over{--card-border-color:var(--error-500)}
+.ds-card.assign-target{--card-border-color:var(--brass-500);border-style:dashed}
+.ds-card.drop-over{--card-border-color:var(--brass-500);border-style:dashed}
+.ds-card.ai-check-pass{--card-border-color:var(--success-200)}
+.ds-card.ai-check-fail{--card-border-color:var(--error-300)}
+.ds-card.inspection-pass{border-inline-start:4px solid var(--success-500)}
+.ds-card.inspection-fail{border-inline-start:4px solid var(--error-500)}
+.signal-list .ds-card:hover{--card-border-color:var(--warning-500)}
+
+/* Page rhythm: 32 around the page, 16 between cards. */
+.desktop-content{padding:var(--space-3)}
+@media (max-width:767px){.desktop-content{padding:var(--space-2)}.desktop-shell .desktop-content{padding-top:68px}}
+.desktop-content .ds-card.ds-card:not(.ds-card-inset){margin:0 0 var(--card-gap)}
+:is(.fd-below,.report-grid,.reports-grid,.stat-row,.assign-columns,.assignment-layout,.board-workspace,.settings-grid)>.ds-card.ds-card{margin:0}
+:is(.fd-below,.report-grid,.reports-grid,.assign-columns,.assignment-layout,.board-workspace,.settings-grid){gap:var(--card-gap)}
+.fd-below{margin-top:0}
+.desktop-page-heading{margin-bottom:var(--space-2)}
+
+/* Inside cards: 16 between sections, 8 between rows, 4 only for title ↔ subtitle. */
+.section-heading{gap:var(--space-2);margin-bottom:var(--space-2)}
+.section-heading p{margin-top:var(--space-half)}
+.board-panel-ops>.section-heading{gap:var(--space-2);margin:0;padding:var(--space-2)}
+.board-panel-ops .floor-block{padding:var(--space-2)}
+.board-panel-ops .board-summary{padding:var(--space-2)}
+.board-panel-ops>.filter-panel{margin:0 var(--space-2) var(--space-2)}
+.filter-panel{gap:var(--space-1)}
+.readiness-ribbon{gap:var(--space-2)}
+.briefing-card header{gap:var(--space-2)}
+.welcome-hero{gap:var(--space-3)}
+.timeline-panel .timeline-heading{padding:var(--space-2)}
+.timeline-panel .timeline-list{padding:0 var(--space-2) var(--space-1)}
+.timeline-panel .timeline-list button{gap:var(--space-1);padding:var(--space-2)}
+.chart-card{gap:var(--space-2)}
+.chart-card-head{gap:var(--space-2)}
+.stat-row{gap:0}
+.assign-column{gap:var(--space-1)}
+.ai-grid{gap:var(--space-2)}
+.ai-grid article{display:grid;gap:var(--space-1)}
+.mini-kpis{gap:var(--space-1)}
+.signal-list{gap:var(--space-1)}
+.signal-list button{gap:var(--space-2)}
+.data-table .table-row{gap:var(--space-2);padding:var(--space-1) var(--space-2)}
+.fd-kpis{margin:0 0 var(--card-gap)}
+.fd-kpis .res-summary-item{gap:var(--space-2);padding:var(--space-2)}
+.fd-kpis .res-summary-icon{border-radius:var(--radius-control)}
+.tc-wrap.ds-card[data-pad="none"]{padding:0 var(--space-2) var(--space-2)}
+.tc-group{margin-top:var(--space-2)}
+.fd-below .section-heading{gap:var(--space-1);padding:var(--space-2)}
+.fd-below .section-heading p{margin-top:var(--space-half)}
+.reception-card-body{padding:0 var(--space-1) var(--space-2) var(--space-2)} /* 8 on the scrollbar side: the stable gutter adds its own width */
+.fd-below .queue-list button,.fd-below .arrival-list button,.fd-below .request-list li,.fd-below .minibar-list li{gap:var(--space-1);padding-block:var(--space-2)}
+.fd-below .queue-list button>div,.fd-below .arrival-list button>div,.fd-below .request-list li>div,.fd-below .minibar-list li>div{gap:var(--space-half)}
+.ai-check,.minibar-box,.guest-likes{gap:var(--space-1);margin:0 0 var(--space-2)}
+.inspection-result{margin-top:var(--space-1)}
+[data-platform="desktop"] .res-hour .res-row{column-gap:var(--space-2)}
+.res-row+.res-row{margin-top:var(--space-1)}
+.ds-card.res-summary-on{--card-border-color:var(--primary)}
+.res-summary{gap:var(--space-2);margin:var(--space-2) 0}
+.fd-kpis .res-summary-on{box-shadow:inset 0 -3px var(--md-sky)}

@@ -56,6 +56,7 @@ import { StatusChip } from "./status";
 import { photos } from "./illustrations";
 import { ArrivalsPanel, AssistantButton, AutopilotPanel, MinibarChargesPanel, MorningBriefing, QrSourceTag } from "./smart-panels";
 import { liveLine } from "@/lib/smart-engine";
+import { Card } from "@/components/ui/card";
 
 const KPI_STATUSES: { status: RoomStatus; label: string; helper: (n: number, s: ReturnType<typeof useHms>) => string; group?: RoomStatus[] }[] = [
   { status: "READY", label: "Ready", helper: () => "trusted for check-in" },
@@ -84,7 +85,7 @@ function WelcomeHero() {
   const r = 52;
   const c = 2 * Math.PI * r;
   return (
-    <section className="welcome-hero" aria-label="Today at a glance">
+    <Card asChild padding="lg" tone="media"><section className="welcome-hero" aria-label="Today at a glance">
       <img src={photos.majlisLuxury} alt="" className="welcome-scene" width={1920} height={768} />
       <div className="welcome-copy">
         <span>{hello},</span>
@@ -112,7 +113,7 @@ function WelcomeHero() {
         <AssistantButton onPhoto onOpenRoom={openRoom} />
         <NotificationBell onPhoto />
       </div>
-    </section>
+    </section></Card>
   );
 }
 
@@ -174,7 +175,7 @@ function BoardContent() {
       <WelcomeHero />
       <MorningBriefing />
 
-      <section className="readiness-ribbon" aria-label="Room status summary">
+      <Card asChild><section className="readiness-ribbon" aria-label="Room status summary">
         {(() => {
           const counts = KPI_STATUSES.map((kpi) => {
             const group = kpi.group ?? [kpi.status];
@@ -206,10 +207,10 @@ function BoardContent() {
             </>
           );
         })()}
-      </section>
+      </section></Card>
 
       <div className="board-workspace">
-        <section className="board-panel board-panel-ops">
+        <Card asChild padding="none"><section className="board-panel board-panel-ops">
           <div className="section-heading">
             <div><h2>Rooms by wing</h2><p>Open a room for its status, who cleaned it and its AI inspection.</p></div>
             <div className="toolbar-actions">
@@ -227,7 +228,7 @@ function BoardContent() {
             </div>
           </div>
           {showFilters ? (
-            <section className="filter-panel" aria-label="Board filters">
+            <Card asChild variant="inset"><section className="filter-panel" aria-label="Board filters">
               <div className="filter-group">
                 <span>Status</span>
                 {(["READY", "AWAITING_INSPECTION", "CLEANING", "DIRTY", "OCCUPIED", "DND", "BLOCKED_OOO", "BLOCKED_OOS"] as RoomStatus[]).map((st) => (
@@ -255,7 +256,7 @@ function BoardContent() {
                 />
                 {activeFilters ? <Button variant="hmsGhost" size="hmsSm" onClick={clear}><X aria-hidden="true" /> Clear</Button> : null}
               </div>
-            </section>
+            </section></Card>
           ) : null}
           {view === "map" ? (
             <ResortMapView s={s} onOpen={openRoom} isMatch={isMatch} openRoom={openRoomNumber} />
@@ -264,8 +265,8 @@ function BoardContent() {
           ) : (
             <FloorBoard s={s} rooms={s.rooms} onOpen={openRoom} isMatch={isMatch} />
           )}
-        </section>
-        <aside className="timeline-panel" aria-label="Recent housekeeping activity">
+        </section></Card>
+        <Card asChild padding="none" tone="media"><aside className="timeline-panel" aria-label="Recent housekeeping activity">
           <div className="timeline-heading">
             <div><h2>Staff timeline</h2></div>
             <Button variant="hmsGhost" size="hmsSm" onClick={() => setLogOpen(true)}>View all</Button>
@@ -279,7 +280,7 @@ function BoardContent() {
               </button>
             ))}
           </div>
-        </aside>
+        </aside></Card>
       </div>
       <EventLogDialog open={logOpen} onOpenChange={setLogOpen} onOpenRoom={openRoom} />
     </>
@@ -309,12 +310,12 @@ function TeamContent() {
   const signals = s.rooms.filter((r) => r.anomalies.length);
   return (
     <>
-      <section className="content-panel">
+      <Card asChild><section className="content-panel">
         <div className="section-heading">
           <div><h2>Attendant progress</h2><p>Click a person for their full day: rooms, durations, skipped items, AI inspection scores.</p></div>
           <Button variant="hmsPrimary" size="hmsLg" onClick={() => void navigate({ to: "/app/assign" })}><Users aria-hidden="true" /> Manage shift</Button>
         </div>
-        <div className="data-table">
+        <Card asChild variant="inset" padding="none"><div className="data-table">
           <div className="table-row table-header team-row"><span>Team member</span><span>Progress</span><span>Live · wristband</span><span>Credits</span><span>AI score</span><span>Signals</span></div>
           {attendants.map((person) => {
             const rooms = s.rooms.filter((r) => r.attendant === person.id);
@@ -335,21 +336,21 @@ function TeamContent() {
               </button>
             );
           })}
-        </div>
-      </section>
-      <section className="content-panel mt-5">
+        </div></Card>
+      </section></Card>
+      <Card asChild><section className="content-panel">
         <div className="section-heading"><div><h2>AI photo inspection</h2><p>Each attendant photographs the finished room; {AI_INSPECTOR_NAME} checks all {inspectionPoints.length} points and releases it to the front desk.</p></div></div>
         <div className="ai-grid">
-          <article>
+          <Card asChild variant="inset"><article>
             <div className="staff-cell"><i><Sparkles aria-hidden="true" /></i><b>{AI_INSPECTOR_NAME}</b></div>
             <p>Today</p>
             <div className="mini-kpis">
-              <div><strong>{aiInspections.length}</strong><span>Rooms inspected</span></div>
-              <div><strong>{aiAvg ?? "—"}</strong><span>Avg score</span></div>
-              <div><strong>100%</strong><span>Passed first photo</span></div>
+              <Card asChild variant="inset" padding="sm"><div><strong>{aiInspections.length}</strong><span>Rooms inspected</span></div></Card>
+              <Card asChild variant="inset" padding="sm"><div><strong>{aiAvg ?? "—"}</strong><span>Avg score</span></div></Card>
+              <Card asChild variant="inset" padding="sm"><div><strong>100%</strong><span>Passed first photo</span></div></Card>
             </div>
-          </article>
-          <article>
+          </article></Card>
+          <Card asChild variant="inset"><article>
             <div className="staff-cell"><i><CheckCircle2 aria-hidden="true" /></i><b>Latest inspections</b></div>
             <p>Open a room for its AI report</p>
             <div className="chip-row">
@@ -357,23 +358,23 @@ function TeamContent() {
                 <button type="button" className="room-chip" key={`${room.number}-${ins.at}`} onClick={() => openRoom(room.number)}>{room.number} · {ins.score}</button>
               ))}
             </div>
-          </article>
+          </article></Card>
         </div>
-      </section>
-      <section className="content-panel mt-5">
+      </section></Card>
+      <Card asChild><section className="content-panel">
         <div className="section-heading"><div><h2>Accountability signals</h2><p>Raised automatically when a room looks too fast or bulk-ticked. Never blocks the attendant; review with them.</p></div></div>
         {signals.length === 0 ? <EmptyState title="No signals today" /> : (
           <div className="signal-list">
             {signals.map((r) => (
-              <button type="button" key={r.number} onClick={() => openRoom(r.number)}>
+              <Card asChild variant="inset" key={r.number}><button type="button" onClick={() => openRoom(r.number)}>
                 <AlertTriangle aria-hidden="true" />
                 <div><strong>Room {r.number} · {staffName(s, r.attendant)}</strong><span>{r.anomalies.map((a) => anomalyLabel[a]).join(" · ")}</span></div>
                 <span>{fmtDuration(activeMinutes(s, r))} vs std {stdMinutes(r)} min · {checklistProgress(s, r).done}/{checklistProgress(s, r).total} items</span>
-              </button>
+              </button></Card>
             ))}
           </div>
         )}
-      </section>
+      </section></Card>
       <StaffDayDialog staffId={staffId} onClose={() => setStaffId(null)} onOpenRoom={openRoom} />
     </>
   );
@@ -450,13 +451,13 @@ function AssignContent() {
       <AutopilotPanel />
       <p className="hint-line">Drag a room onto an attendant — or click a room, then click “Move here”. Double-click a room for details. Numbers show workload credits.</p>
       <div className="assignment-layout">
-        <section className={cn("content-panel assign-pool", over === "pool" && "drop-over")} {...dropProps(null, "pool")}>
+        <Card asChild><section className={cn("content-panel assign-pool", over === "pool" && "drop-over")} {...dropProps(null, "pool")}>
           <div className="section-heading">
             <div><h2>Unassigned</h2><p>{unassigned.length} active rooms without an attendant.</p></div>
             {selected && s.rooms.find((r) => r.number === selected)?.attendant ? <Button variant="hmsGhost" size="hmsSm" onClick={() => move(selected, null)}>Unassign {selected}</Button> : null}
           </div>
           {unassigned.length ? <div className="assign-chip-grid">{unassigned.map(chip)}</div> : <EmptyState title="Every active room is assigned" />}
-        </section>
+        </section></Card>
         <section className="assign-columns">
           {attendants.map((p) => {
             const rooms = s.rooms.filter((r) => r.attendant === p.id && active(r));
@@ -464,7 +465,7 @@ function AssignContent() {
             const credits = rooms.reduce((sum, r) => sum + roomCredits(r), 0) + doneRooms.reduce((sum, r) => sum + roomCredits(r), 0);
             const overTarget = credits > s.settings.targetCredits;
             return (
-              <article className={cn("assign-column", overTarget && "assign-over", selected && "assign-target", over === p.id && "drop-over")} key={p.id} {...dropProps(p.id, p.id)}>
+              <Card asChild key={p.id}><article className={cn("assign-column", overTarget && "assign-over", selected && "assign-target", over === p.id && "drop-over")} {...dropProps(p.id, p.id)}>
                 <header>
                   <div className="staff-cell"><i>{p.initials}</i><b>{p.name}</b></div>
                   <span className={cn("credit-pill", overTarget && "credit-over")}>{credits.toFixed(1)} / {s.settings.targetCredits}</span>
@@ -476,7 +477,7 @@ function AssignContent() {
                 {selected && s.rooms.find((r) => r.number === selected)?.attendant !== p.id ? (
                   <Button variant="hmsPrimary" size="hmsSm" className="move-here" onClick={() => move(selected, p.id)}>Move {selected} here</Button>
                 ) : null}
-              </article>
+              </article></Card>
             );
           })}
         </section>
@@ -516,7 +517,7 @@ export function ReceptionPanels() {
   return (
     <>
       <div className="fd-below">
-            <section className="content-panel queue-panel">
+            <Card asChild padding="none"><section className="content-panel queue-panel">
               <div className="section-heading"><div><h2>Guests waiting</h2><p>{queued.length} guests in the lobby</p></div></div>
               <div className="reception-card-body" tabIndex={0} role="region" aria-label="Guests waiting list">
               {queued.length ? <div className="queue-list">
@@ -529,8 +530,8 @@ export function ReceptionPanels() {
                 ))}
               </div> : <EmptyState title="No guests waiting" />}
               </div>
-            </section>
-          <section className="content-panel reception-requests">
+            </section></Card>
+          <Card asChild padding="none"><section className="content-panel reception-requests">
             <div className="section-heading">
               <div><h2>Requests to housekeeping</h2><p>{requests.filter((q) => q.status !== "completed").length} active · {requests.filter((q) => q.status === "completed").length} completed</p></div>
               <Button variant="hmsPrimary" size="hmsMd" onClick={() => setRequestOpen(true)}><Send aria-hidden="true" /> New request</Button>
@@ -561,7 +562,7 @@ export function ReceptionPanels() {
               </ul>
             )}
             </div>
-          </section>
+          </section></Card>
           <ArrivalsPanel onOpen={openRoom} />
           <MinibarChargesPanel onOpen={openRoom} />
       </div>

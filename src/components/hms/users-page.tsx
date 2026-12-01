@@ -36,6 +36,7 @@ import { cn } from "@/lib/utils";
 import { EmptyState } from "./demo-states";
 import { DesktopShell } from "./desktop-shell";
 import { StaffAvatar } from "./illustrations";
+import { Card } from "@/components/ui/card";
 
 /**
  * Maintenance isn't in the staff app yet, so the Engineer role is not offered here (owner, 2026-11-18).
@@ -103,7 +104,7 @@ function UsersContent() {
 
   return (
     <>
-      <section className="content-panel">
+      <Card asChild><section className="content-panel">
         <div className="section-heading">
           <div>
             <h2>Team members</h2>
@@ -152,7 +153,7 @@ function UsersContent() {
             }}
           />
         ) : (
-          <div className="data-table users-table">
+          <Card asChild variant="inset" padding="none"><div className="data-table users-table">
             <div className="table-row table-header users-row">
               <span>Name</span>
               <span>Job</span>
@@ -230,9 +231,9 @@ function UsersContent() {
                 </div>
               );
             })}
-          </div>
+          </div></Card>
         )}
-      </section>
+      </section></Card>
       <UserDialog
         user={editing}
         onClose={() => setEditing(null)}

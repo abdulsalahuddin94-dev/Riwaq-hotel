@@ -59,6 +59,7 @@ import {
 } from "@/lib/smart-engine";
 import { cn } from "@/lib/utils";
 import { type ArrivalRisk, arrivalRisk, riskLabel } from "./readiness";
+import { Card } from "@/components/ui/card";
 
 /* ───────────────────────── Engine driver ───────────────────────── */
 
@@ -246,7 +247,7 @@ export function MinibarBox({ s, room, canPost }: { s: HmsState; room: Room; canP
   const actor = actorFor(s, "desktop");
   const restockOpen = lines.filter((l) => !l.restocked);
   return (
-    <div className="minibar-box">
+    <Card asChild variant="inset"><div className="minibar-box">
       <LocalBar aria-hidden="true" />
       <div>
         <span className="ai-check-eyebrow">Minibar sensors</span>
@@ -280,7 +281,7 @@ export function MinibarBox({ s, room, canPost }: { s: HmsState; room: Room; canP
           <Receipt aria-hidden="true" /> Post to bill
         </Button>
       ) : null}
-    </div>
+    </div></Card>
   );
 }
 
@@ -289,7 +290,7 @@ export function GuestLikes({ s, room }: { s: HmsState; room: Room }) {
   const res = guestProfile(s, room);
   if (!res?.prefs?.length) return null;
   return (
-    <div className="guest-likes">
+    <Card asChild variant="inset"><div className="guest-likes">
       <Favorite aria-hidden="true" />
       <div>
         <span className="ai-check-eyebrow">
@@ -302,7 +303,7 @@ export function GuestLikes({ s, room }: { s: HmsState; room: Room }) {
           ))}
         </ul>
       </div>
-    </div>
+    </div></Card>
   );
 }
 
@@ -318,7 +319,7 @@ export function ArrivalsPanel({ onOpen }: { onOpen: (n: string) => void }) {
   const pending = rows.filter((x) => x.risk.risk !== "ready");
   const readyCount = rows.length - pending.length;
   return (
-    <section className="content-panel reception-arrivals">
+    <Card asChild padding="none"><section className="content-panel reception-arrivals">
       <div className="section-heading">
         <div>
           <h2>Arrivals today</h2>
@@ -351,7 +352,7 @@ export function ArrivalsPanel({ onOpen }: { onOpen: (n: string) => void }) {
         })}
       </ul> : <EmptyState title={rows.length ? "All arrival rooms are ready" : "No arrivals today"} />}
       </div>
-    </section>
+    </section></Card>
   );
 }
 
@@ -365,7 +366,7 @@ export function MinibarChargesPanel({ onOpen }: { onOpen: (n: string) => void })
   );
   const total = rooms.reduce((sum, r) => sum + minibarTotal(r.minibar), 0);
   return (
-    <section className="content-panel reception-minibar">
+    <Card asChild padding="none"><section className="content-panel reception-minibar">
       <div className="section-heading">
         <div>
           <h2>Minibar charges</h2>
@@ -424,7 +425,7 @@ export function MinibarChargesPanel({ onOpen }: { onOpen: (n: string) => void })
         </Button>
       ) : null}
       </div>
-    </section>
+    </section></Card>
   );
 }
 
@@ -446,7 +447,7 @@ export function AutopilotPanel() {
   const moves = all ? sorted : sorted.slice(0, 5);
   const now = demoNow(s);
   return (
-    <section className={cn("content-panel autopilot-panel", !s.autopilot.on && "autopilot-off")}>
+    <Card asChild><section className={cn("content-panel autopilot-panel", !s.autopilot.on && "autopilot-off")}>
       <div className="section-heading">
         <div>
           <h2>
@@ -541,7 +542,7 @@ export function AutopilotPanel() {
           {all ? "Show fewer" : `Show all ${sorted.length} moves`}
         </Button>
       ) : null}
-    </section>
+    </section></Card>
   );
 }
 
@@ -599,7 +600,7 @@ export function MorningBriefing() {
   const full = lines.join("\n");
   const typed = useTyped(full, "riwaq-briefing-typed");
   return (
-    <section className="briefing-card" aria-label="Morning briefing">
+    <Card asChild><section className="briefing-card" aria-label="Morning briefing">
       <header>
         <span className="briefing-mark">
           <Sunny aria-hidden="true" />
@@ -626,7 +627,7 @@ export function MorningBriefing() {
           ))}
         </ol>
       ) : null}
-    </section>
+    </section></Card>
   );
 }
 

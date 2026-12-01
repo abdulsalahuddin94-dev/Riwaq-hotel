@@ -119,6 +119,13 @@ Example reply (Egyptian Arabic, the way Claude would answer @EmG38 or Abdul):
 - **If changed:** the extracted library gets duplicates and browser-native gaps; screens drift apart; Lovable and Claude edits re-introduce off-system controls.
 - **Where:** `src/components/hms/fields.tsx`, `src/components/ui/*`, `src/styles.css` (`.ds-*`), `docs/design-system.md` §7·3.
 
+## PD-11 · One set of layout tokens: spacing 8 / 16 / 32, one card radius, border and shadow
+- **Decided:** 2026-12-01. By @abdulsalahuddin94-dev. **Owner sign-off.** Extends PD-10 from controls to surfaces.
+- **What:** Spacing uses only `--space-1` 8px, `--space-2` 16px and `--space-3` 32px (`--space-half` 4px only for tight inline gaps such as title ↔ subtitle or inside a chip). Every card, panel, KPI strip and tile is the design-system `Card` (`src/components/ui/card.tsx`, `.ds-card`): `--radius-card` 24px, `--card-border` 1px `--border`, `--card-shadow`, 16px padding; a card inside a card is `variant="inset"` (16px radius, no shadow). States change only `--card-border-color`. No component sets its own radius, border, shadow or padding for a card.
+- **Why / basis:** Abdul found the Guests waiting card, the Arrivals KPI and the housekeeping status bar each drawn with a different radius, border and shadow: "مش احنا اتفقنا على Design system". The team extracts the design system after the project, so one token per decision is the deliverable. Basis: design-token practice (W3C Design Tokens Community Group format; one source of truth), 8-point spacing grid, Gestalt similarity (same thing looks the same).
+- **If changed:** cards drift again (13 different card looks were found on 2026-12-01), the extracted library carries duplicate values, and every Lovable or Claude edit adds another variant.
+- **Where:** `src/styles.css` §Design tokens (end of file), `src/components/ui/card.tsx`, `docs/design-system.md` §5.
+
 ---
 
 ## Adding a new protected decision

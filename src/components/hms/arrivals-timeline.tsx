@@ -3,6 +3,7 @@ import { fmtTime } from "@/lib/demo-data";
 import { demoNow, type HmsState } from "@/lib/hms-store";
 import { cn } from "@/lib/utils";
 import { type ArrivalRisk, arrivalRisk, riskLabel } from "./readiness";
+import { Card } from "@/components/ui/card";
 
 const riskIcon: Record<ArrivalRisk, typeof Clock> = {
   ready: CheckCircle2,
@@ -36,7 +37,7 @@ export function ArrivalsTimeline({ s, onOpen }: { s: HmsState; onOpen: (room: st
   );
 
   return (
-    <section className="content-panel arrivals-panel" aria-labelledby="arrivals-title">
+    <Card asChild><section className="content-panel arrivals-panel" aria-labelledby="arrivals-title">
       <div className="section-heading">
         <div>
           <h2 id="arrivals-title">Arrivals timeline</h2>
@@ -120,6 +121,6 @@ export function ArrivalsTimeline({ s, onOpen }: { s: HmsState; onOpen: (room: st
           );
         })}
       </div>
-    </section>
+    </section></Card>
   );
 }

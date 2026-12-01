@@ -24,6 +24,7 @@ import { activeMinutes, demoNow, displayStatus, type HmsState, stdMinutes, useHm
 import { cn } from "@/lib/utils";
 import { buildReport, downloadCsv, type ReportKey, ReportPreviewDialog } from "./desktop-dialogs";
 import { EmptyState } from "./demo-states";
+import { Card } from "@/components/ui/card";
 
 /* Chart colors are hex (not CSS vars) so PNG export renders them. */
 const C = {
@@ -217,7 +218,7 @@ function ChartCard({ title, insight, table, className, children, empty }: { titl
   const ref = useRef<HTMLElement>(null);
   const [showTable, setShowTable] = useState(false);
   return (
-    <section className={cn("chart-card", className)} ref={ref} aria-label={title}>
+    <Card asChild><section className={cn("chart-card", className)} ref={ref} aria-label={title}>
       <header className="chart-card-head">
         <div>
           <h2>{title}</h2>
@@ -256,7 +257,7 @@ function ChartCard({ title, insight, table, className, children, empty }: { titl
       ) : (
         <div className="chart-body">{children}</div>
       )}
-    </section>
+    </section></Card>
   );
 }
 
@@ -351,7 +352,7 @@ export function ReportsContent() {
         </Button>
       </div>
 
-      <section className="stat-row" aria-label="Key figures">
+      <Card asChild padding="none"><section className="stat-row" aria-label="Key figures">
         <StatTile label="Ready for check-in" value={`${d.readyNow}`} delta={delta("ready", d.readyNow)} goodWhenUp trend={d.trend} k="ready" />
         <StatTile label="Rooms cleaned today" value={`${d.completed.length}`} delta={delta("cleaned", d.completed.length)} goodWhenUp trend={d.trend} k="cleaned" />
         <StatTile label="Avg. clean time" value={`${d.avgToday} min`} delta={delta("avgMin", d.avgToday)} goodWhenUp={false} trend={d.trend} k="avgMin" />
@@ -364,7 +365,7 @@ export function ReportsContent() {
             <i style={{ inlineSize: `${d.compliance}%` }} />
           </div>
         </article>
-      </section>
+      </section></Card>
 
       <div className="report-grid">
         <ChartCard
@@ -516,7 +517,7 @@ export function ReportsContent() {
           </ResponsiveContainer>
         </ChartCard>
 
-        <section className="chart-card span-6 export-card" aria-label="Detailed exports">
+        <Card asChild><section className="chart-card span-6 export-card" aria-label="Detailed exports">
           <header className="chart-card-head">
             <div>
               <h2>Detailed exports</h2>
@@ -540,7 +541,7 @@ export function ReportsContent() {
               </li>
             ))}
           </ul>
-        </section>
+        </section></Card>
       </div>
       <ReportPreviewDialog reportKey={preview} onClose={() => setPreview(null)} />
     </div>

@@ -25,6 +25,7 @@ import { QueueGuestDialog, SendRequestDialog } from "./desktop-dialogs";
 import { HeritageNotice } from "./room-components";
 import { RoomDrawerHeader } from "./room-drawer-header";
 import { GuestLikes, MinibarBox, RoomSignals } from "./smart-panels";
+import { Card } from "@/components/ui/card";
 
 export function RoomDrawer({ number, onClose }: { number: string | null; onClose: () => void }) {
   return (
@@ -199,7 +200,7 @@ function RoomDrawerBody({ number }: { number: string }) {
             .slice()
             .reverse()
             .map((ins, index) => (
-              <article className={cn("inspection-result", ins.result === "PASSED" ? "inspection-pass" : "inspection-fail")} key={`${ins.at}-${index}`}>
+              <Card asChild variant="inset" key={`${ins.at}-${index}`}><article className={cn("inspection-result", ins.result === "PASSED" ? "inspection-pass" : "inspection-fail")}>
                 <header>
                   <ClipboardCheck aria-hidden="true" />
                   <strong>{ins.result === "PASSED" ? "Passed" : "Failed"} · {ins.score}/100{ins.points ? ` · ${ins.points}/${ins.points} points` : ""}</strong>
@@ -213,7 +214,7 @@ function RoomDrawerBody({ number }: { number: string }) {
                   </ul>
                 ) : null}
                 {ins.note ? <p>“{ins.note}”{ins.photo ? " · 📷 photo attached" : ""}</p> : null}
-              </article>
+              </article></Card>
             ))}
         </TabsContent>
       </Tabs>
@@ -233,19 +234,19 @@ function RoomDrawerBody({ number }: { number: string }) {
 function AiCheck({ inspection, photoBy, hk }: { inspection: ReturnType<typeof lastInspection>; photoBy: string; hk: string }) {
   if (!inspection) {
     return (
-      <div className="ai-check ai-check-pending">
+      <Card asChild variant="inset"><div className="ai-check ai-check-pending">
         <Clock aria-hidden="true" />
         <div>
           <span className="ai-check-eyebrow">AI photo inspection</span>
           <strong>Not inspected yet</strong>
           <p>Runs when the attendant photographs the finished room. Housekeeping status: {hk}.</p>
         </div>
-      </div>
+      </div></Card>
     );
   }
   const passed = inspection.result === "PASSED";
   return (
-    <div className={cn("ai-check", passed ? "ai-check-pass" : "ai-check-fail")}>
+    <Card asChild variant="inset"><div className={cn("ai-check", passed ? "ai-check-pass" : "ai-check-fail")}>
       {passed ? <ShieldCheck aria-hidden="true" /> : <XCircle aria-hidden="true" />}
       <div>
         <span className="ai-check-eyebrow">AI photo inspection</span>
@@ -255,6 +256,6 @@ function AiCheck({ inspection, photoBy, hk }: { inspection: ReturnType<typeof la
           {AI_INSPECTOR_NAME} at {fmtTime(inspection.at)}{photoBy ? ` · photo by ${photoBy}` : ""}
         </p>
       </div>
-    </div>
+    </div></Card>
   );
 }

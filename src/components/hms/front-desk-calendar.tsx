@@ -55,6 +55,7 @@ import { ReceptionPanels } from "./desktop-pages";
 import { StatusChip } from "./status";
 import { BookingsList } from "./reservations-page";
 import { CalendarGrid, dateToIso, fmtShort, fmtWeekday, isoToDate, SearchField, SelectField } from "./fields";
+import { Card } from "@/components/ui/card";
 
 export function FrontDeskPage() {
   return (
@@ -134,7 +135,7 @@ function FrontDeskContent() {
       </div>
 
       <TabsContent value="calendar" className="fd-view">
-      <div className="fd-kpis" role="radiogroup" aria-label="Focus the calendar">
+      <Card asChild padding="none"><div className="fd-kpis" role="radiogroup" aria-label="Focus the calendar">
         {tiles.map((t) => {
           const I = t.icon;
           return (
@@ -162,7 +163,7 @@ function FrontDeskContent() {
           <div className="fd-occ-bar"><i style={{ width: `${occupancy}%` }} /></div>
           <small>{soldTonight} of {s.rooms.length - blocked} rooms · {blocked} out of order</small>
         </div>
-      </div>
+      </div></Card>
 
       <Calendar s={s} focus={focus} onClearFocus={() => setFocus("all")} onOpenRoom={openRoom} />
       </TabsContent>
@@ -560,7 +561,7 @@ function Calendar({
         ) : null}
       </div>
 
-      <div className="tc-wrap" ref={wrapRef} style={{ ["--dw" as string]: `${dw}px`, ["--room-col" as string]: `${ROOM_COL}px`, ["--row-h" as string]: `${ROW_H}px` }}>
+      <Card asChild padding="none"><div className="tc-wrap" ref={wrapRef} style={{ ["--dw" as string]: `${dw}px`, ["--room-col" as string]: `${ROOM_COL}px`, ["--row-h" as string]: `${ROW_H}px` }}>
         <div className="tc-grid" style={{ width: ROOM_COL + nDays * dw }}>
           {/* Day header with what's still sellable each night */}
           <div className="tc-head">
@@ -597,7 +598,7 @@ function Calendar({
             {hlBox && hlBox.right > hlBox.left ? <div className="tc-hl" style={{ left: ROOM_COL + hlBox.left, width: hlBox.right - hlBox.left }} aria-hidden="true" /> : null}
 
             {lanes.length ? (
-              <div className="tc-group">
+              <Card asChild variant="inset" padding="none"><div className="tc-group">
                 <div className="tc-wing tc-wing-unplaced">
                   <strong>No room yet</strong>
                   <span>{unplaced.length} booking{unplaced.length > 1 ? "s" : ""} · drag onto a room to place</span>
@@ -611,14 +612,14 @@ function Calendar({
                     </div>
                   </div>
                 ))}
-              </div>
+              </div></Card>
             ) : null}
 
             {wings.map((g) => {
               const closed = collapsed[g.floor];
               const freeTonight = g.rooms.filter((r) => roomConflicts(s, r.number, today, 1).free).length;
               return (
-                <div className="tc-group" key={g.floor}>
+                <Card asChild variant="inset" padding="none" key={g.floor}><div className="tc-group">
                   <button type="button" className="tc-wing" aria-expanded={!closed} onClick={() => setCollapsed({ ...collapsed, [g.floor]: !closed })}>
                     {closed ? <ChevronRight aria-hidden="true" /> : <ChevronDown aria-hidden="true" />}
                     <strong>{wingLabel(g.floor)}</strong>
@@ -664,13 +665,13 @@ function Calendar({
                           </div>
                         );
                       })}
-                </div>
+                </div></Card>
               );
             })}
             {shownRooms === 0 ? <p className="muted-line tc-empty">No rooms match. Clear the search or filters.</p> : null}
           </div>
         </div>
-      </div>
+      </div></Card>
       {hover && !drag ? <HoverCard s={s} res={hover.res} x={hover.x} y={hover.y} below={hover.below} /> : null}
     </section>
   );

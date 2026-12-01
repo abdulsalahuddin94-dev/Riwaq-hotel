@@ -38,6 +38,7 @@ import {
 } from "@/lib/hms-store";
 import { cn } from "@/lib/utils";
 import { StatusChip } from "./status";
+import { Card } from "@/components/ui/card";
 
 /* ───────────── Guest request → housekeeping ───────────── */
 
@@ -177,11 +178,11 @@ export function StaffDayDialog({ staffId, onClose, onOpenRoom }: { staffId: stri
               <DialogDescription>{roleLabel[person.role]} · every room, duration, skipped items, and AI inspection score.</DialogDescription>
             </DialogHeader>
             <div className="mini-kpis">
-              <div><strong>{done.length}/{rooms.length}</strong><span>Rooms done</span></div>
-              <div><strong>{rooms.reduce((sum, r) => sum + roomCredits(r), 0).toFixed(1)}</strong><span>Credits</span></div>
-              <div><strong>{avg === null ? "—" : `${avg}m`}</strong><span>Avg. clean</span></div>
-              <div><strong>{aiAvg === null ? "—" : `${aiAvg}`}</strong><span>Avg AI score</span></div>
-              <div><strong>{rooms.filter((r) => r.anomalies.length).length}</strong><span>Signals</span></div>
+              <Card asChild variant="inset" padding="sm"><div><strong>{done.length}/{rooms.length}</strong><span>Rooms done</span></div></Card>
+              <Card asChild variant="inset" padding="sm"><div><strong>{rooms.reduce((sum, r) => sum + roomCredits(r), 0).toFixed(1)}</strong><span>Credits</span></div></Card>
+              <Card asChild variant="inset" padding="sm"><div><strong>{avg === null ? "—" : `${avg}m`}</strong><span>Avg. clean</span></div></Card>
+              <Card asChild variant="inset" padding="sm"><div><strong>{aiAvg === null ? "—" : `${aiAvg}`}</strong><span>Avg AI score</span></div></Card>
+              <Card asChild variant="inset" padding="sm"><div><strong>{rooms.filter((r) => r.anomalies.length).length}</strong><span>Signals</span></div></Card>
             </div>
             <div className="dialog-table">
               <div className="dt-row dt-head"><span>Room</span><span>Status</span><span>Start → finish</span><span>Duration</span><span>Checklist</span><span>AI inspection</span></div>
