@@ -486,26 +486,65 @@ function autopilotAssign(d: HmsState, now: number) {
   return count;
 }
 
-/** Autopilot: move one room from the person furthest behind to the one with the most slack. */
+/** Minutes of extra work over the team average that count as "behind". */
+export const BEHIND_MIN = 20;
+
+/** Each attendant's work left and how far behind (+) or ahead (-) of the team average they are, in minutes. */
+export function teamPace(s: HmsState) {
+  const attendants = s.staff.filter((p) => p.active !== false && p.role === "ATTENDANT");
+  const load = attendants.map((a) => ({ a, rem: remainingMinutes(s, a.id) }));
+  const avg = load.length ? load.reduce((sum, x) => sum + x.rem, 0) / load.length : 0;
+  return new Map(load.map((x) => [x.a.id, { rem: x.rem, behindBy: Math.round(x.rem - avg) }]));
+}
+
+/** Rooms autopilot already moved between people this shift. They stay put for the rest of it. */
+function rebalancedRooms(d: HmsState) {
+  return new Set(d.autopilot.moves.filter((m) => m.from && !m.undone).map((m) => m.room));
+}
+
+/**
+ * Autopilot: move one room from the person furthest behind to someone with slack.
+ * Rules that stop rooms bouncing between people:
+ * - a room autopilot already moved this shift never moves again;
+ * - the receiver must not be behind, and must not become behind with the room;
+ * - after the move the receiver still has less work left than the giver.
+ */
 export function autopilotRebalance(d: HmsState, now: number, minGap = 40) {
   const attendants = d.staff.filter((p) => p.active !== false && p.role === "ATTENDANT");
   const load = attendants
     .map((a) => ({ a, rem: remainingMinutes(d, a.id) }))
     .sort((x, y) => y.rem - x.rem);
-  const heavy = load[0];
-  const light = load[load.length - 1];
   d.autopilot.lastRebalance = now;
-  if (!heavy || !light || heavy.a.id === light.a.id || heavy.rem - light.rem < minGap) return null;
-  const lightWings = new Set(d.rooms.filter((r) => r.attendant === light.a.id).map((r) => r.floor));
+  const avg = load.length ? load.reduce((sum, x) => sum + x.rem, 0) / load.length : 0;
+  const heavy = load[0];
+  if (!heavy || heavy.rem - avg < BEHIND_MIN) return null;
+  const locked = rebalancedRooms(d);
   const candidates = attendantQueue(d, heavy.a.id)
-    .filter(
-      (r) => !r.queue && !r.pinned && !r.rush && roomMinutes(r, heavy.a.id) < heavy.rem - light.rem,
-    )
+    .filter((r) => !r.queue && !r.pinned && !r.rush && !locked.has(r.number))
     .reverse();
-  const r = candidates.find((x) => lightWings.has(x.floor)) ?? candidates[0];
-  if (!r) return null;
-  const behind = Math.round((heavy.rem - light.rem) / 2);
-  const reason = `${heavy.a.name.split(" ")[0]} is ${behind} min behind`;
+  if (!candidates.length) return null;
+  // Lightest first; nobody who is already behind.
+  const receivers = load
+    .slice(1)
+    .reverse()
+    .filter((x) => x.rem - avg < BEHIND_MIN && heavy.rem - x.rem >= minGap);
+  let pick: { r: Room; to: (typeof load)[number] } | null = null;
+  for (const to of receivers) {
+    const wings = new Set(d.rooms.filter((r) => r.attendant === to.a.id).map((r) => r.floor));
+    const fits = candidates.filter((r) => {
+      const give = roomMinutes(r, heavy.a.id) + WALK_MIN;
+      const take = roomMinutes(r, to.a.id) + WALK_MIN;
+      return to.rem + take - avg < BEHIND_MIN && to.rem + take < heavy.rem - give;
+    });
+    const r = fits.find((x) => wings.has(x.floor)) ?? fits[0];
+    if (r) {
+      pick = { r, to };
+      break;
+    }
+  }
+  if (!pick) return null;
+  const { r, to: light } = pick;
+  const reason = `${heavy.a.name.split(" ")[0]} is ${Math.round(heavy.rem - avg)} min behind`;
   r.attendant = light.a.id;
   d.autopilot.moves.unshift({
     id: nextMoveId(d),

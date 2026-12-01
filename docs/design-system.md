@@ -174,7 +174,10 @@ One set of tokens, defined once at the end of `src/styles.css` (§Design tokens)
 - **Presence tag** (`.tile-presence`): person icon "In" / open-door icon "Out 42m" on occupied room tiles.
 - **Live line** (`.live-line` + `.live-cleaning|paused|walking|idle|sos`): dot + words in Team Progress.
 - **Minibar box / Guest likes** (`.minibar-box`, `.guest-likes`): drawer cards in the `ai-check` family; preferences as brass pills.
-- **Autopilot panel** (`.autopilot-panel`, `.autopilot-feed`): time · move · reason · Undo.
+- **Autopilot panel** (`.autopilot-panel`, `.autopilot-bar`, `.autopilot-summary`, `.autopilot-feed`): one bar (title · summary line · actions); the summary is a `Collapsible` trigger that opens the rules and the feed (time · move · reason · Undo).
+- **Publish state** (`.publish-state` `.publish-done` / `.publish-pending`): one pill with icon + text; the Publish button only shows when there are unpublished changes.
+- **Pace pill** (`.pace-pill` `.pace-ok` / `.pace-behind`): attendant status on the Assignment Board, icon + text, with the bar and card border following it (`.assign-behind`).
+- **Assignment room chip** (`.assign-chip`): status icon + room number + queue/VIP mark; the start border is the status colour, explained by a `StatusChip` legend above the columns.
 - **Morning briefing** (`.briefing-card`): brass-wash card, sun mark, numbered lines typed once per session.
 - **Assistant** (`.assistant-trigger`, `.assistant-*`): "Ask Riwaq AI" pill next to the bell (glass-navy on the photo); right sheet with chat bubbles, row lists, action buttons, suggestion chips.
 

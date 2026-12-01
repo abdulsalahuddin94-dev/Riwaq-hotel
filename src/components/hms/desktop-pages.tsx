@@ -55,7 +55,7 @@ import { NotificationBell } from "./notifications";
 import { StatusChip } from "./status";
 import { photos } from "./illustrations";
 import { ArrivalsPanel, AssistantButton, AutopilotPanel, MinibarChargesPanel, MorningBriefing, QrSourceTag } from "./smart-panels";
-import { liveLine } from "@/lib/smart-engine";
+import { BEHIND_MIN, liveLine, teamPace } from "@/lib/smart-engine";
 import { Card } from "@/components/ui/card";
 
 const KPI_STATUSES: { status: RoomStatus; label: string; helper: (n: number, s: ReturnType<typeof useHms>) => string; group?: RoomStatus[] }[] = [
@@ -384,7 +384,7 @@ function TeamContent() {
 
 export function AssignPage() {
   return (
-    <DesktopShell title="Assignment Board" eyebrow="Morning shift · balanced by room credits">
+    <DesktopShell title="Assignment Board" eyebrow="Morning shift · balanced by workload">
       <AssignContent />
     </DesktopShell>
   );
@@ -416,8 +416,15 @@ function AssignContent() {
       if (number) move(number, to);
     },
   });
+  const pace = teamPace(s);
+  const shownStatuses = Array.from(
+    new Set(s.rooms.filter((r) => active(r) || (r.attendant && !r.block)).map((r) => displayStatus(r, s.settings))),
+  );
+  const legendOrder: RoomStatus[] = ["DIRTY", "CLEANING", "AWAITING_INSPECTION", "READY", "OCCUPIED", "DND"];
+  const legend = legendOrder.filter((st) => shownStatuses.includes(st));
   const chip = (r: Room) => {
     const st = displayStatus(r, s.settings);
+    const StIcon = statusMeta[st].icon;
     return (
       <button
         type="button"
@@ -427,55 +434,85 @@ function AssignContent() {
         onClick={() => setSelected((cur) => (cur === r.number ? null : r.number))}
         onDoubleClick={() => openRoom(r.number)}
         className={cn("assign-chip", statusClass[st], selected === r.number && "assign-chip-selected", r.hk === "CLEAN" || r.hk === "INSPECTED" ? "assign-chip-done" : "")}
-        title={`${r.type} · ${statusMeta[st].label} · ${roomCredits(r)} credits — drag to move, double-click for details`}
+        title={`Room ${r.number} · ${r.type} · ${statusMeta[st].label} · about ${stdMinutes(r)} min — drag to move, double-click for details`}
+        aria-label={`Room ${r.number}, ${statusMeta[st].label}${r.queue ? ", guest waiting" : r.vip ? ", VIP" : ""}`}
       >
+        <StIcon aria-hidden="true" className="assign-chip-status" />
         <bdi>{r.number}</bdi>
-        {r.queue ? <Zap aria-label="Queue" /> : r.vip ? <span aria-label="VIP">👑</span> : null}
-        <small>{roomCredits(r).toFixed(1)}</small>
+        {r.queue ? <Zap aria-hidden="true" /> : r.vip ? <span aria-hidden="true">👑</span> : null}
       </button>
     );
   };
+  const selectedRoom = selected ? s.rooms.find((r) => r.number === selected) : undefined;
   return (
     <>
       <div className="page-actions-row">
-        <div className="live-note">
-          {s.published ? <><span /> Assignments published — attendants see their lists</> : <><span className="dot-warn" /> Unpublished changes — attendants haven't been notified yet</>}
-        </div>
-        <div className="toolbar-actions">
-
-          <Button variant="hmsPrimary" size="hmsLg" disabled={s.published} onClick={() => { hms.publishAssignments(actor); toast.success("Assignments published — 8 attendants notified", { duration: 3000 }); }}>
-            Publish assignments
-          </Button>
-        </div>
+        {s.published ? (
+          <span className="publish-state publish-done" role="status">
+            <CheckCircle2 aria-hidden="true" /> Published · attendants see their lists
+          </span>
+        ) : (
+          <>
+            <span className="publish-state publish-pending" role="status">
+              <AlertTriangle aria-hidden="true" /> Changes not published · attendants still see the old lists
+            </span>
+            <div className="toolbar-actions">
+              <Button variant="hmsPrimary" size="hmsLg" onClick={() => { hms.publishAssignments(actor); toast.success(`Assignments published · ${attendants.length} attendants notified`, { duration: 3000 }); }}>
+                <Send aria-hidden="true" /> Publish changes
+              </Button>
+            </div>
+          </>
+        )}
       </div>
       <AutopilotPanel />
-      <p className="hint-line">Drag a room onto an attendant — or click a room, then click “Move here”. Double-click a room for details. Numbers show workload credits.</p>
-      <div className="assignment-layout">
-        <Card asChild><section className={cn("content-panel assign-pool", over === "pool" && "drop-over")} {...dropProps(null, "pool")}>
-          <div className="section-heading">
-            <div><h2>Unassigned</h2><p>{unassigned.length} active rooms without an attendant.</p></div>
-            {selected && s.rooms.find((r) => r.number === selected)?.attendant ? <Button variant="hmsGhost" size="hmsSm" onClick={() => move(selected, null)}>Unassign {selected}</Button> : null}
-          </div>
-          {unassigned.length ? <div className="assign-chip-grid">{unassigned.map(chip)}</div> : <EmptyState title="Every active room is assigned" />}
-        </section></Card>
+      <div className="assign-guide">
+        <p className="hint-line">Drag a room onto an attendant, or click a room and then “Move here”. Double-click a room for details.</p>
+        {legend.length ? (
+          <ul className="board-legend assign-legend" aria-label="Room colours">
+            {legend.map((st) => <li key={st}><StatusChip status={st} /></li>)}
+          </ul>
+        ) : null}
+      </div>
+      <div className={cn("assignment-layout", !unassigned.length && "assignment-layout-full")}>
+        {unassigned.length ? (
+          <Card asChild><section className={cn("content-panel assign-pool", over === "pool" && "drop-over")} {...dropProps(null, "pool")}>
+            <div className="section-heading">
+              <div><h2>Unassigned</h2><p>{unassigned.length} active {unassigned.length === 1 ? "room" : "rooms"} without an attendant.</p></div>
+              {selectedRoom?.attendant ? <Button variant="hmsGhost" size="hmsSm" onClick={() => move(selectedRoom.number, null)}>Unassign {selectedRoom.number}</Button> : null}
+            </div>
+            <div className="assign-chip-grid">{unassigned.map(chip)}</div>
+          </section></Card>
+        ) : (
+          <Card asChild><section className={cn("content-panel assign-pool-empty", over === "pool" && "drop-over")} {...dropProps(null, "pool")}>
+            <span><CheckCircle2 aria-hidden="true" /> Every active room has an attendant</span>
+            {selectedRoom?.attendant ? <Button variant="hmsGhost" size="hmsSm" onClick={() => move(selectedRoom.number, null)}>Unassign {selectedRoom.number}</Button> : <small>Drop a room here to unassign it</small>}
+          </section></Card>
+        )}
         <section className="assign-columns">
           {attendants.map((p) => {
             const rooms = s.rooms.filter((r) => r.attendant === p.id && active(r));
             const doneRooms = s.rooms.filter((r) => r.attendant === p.id && !active(r) && !r.block);
             const credits = rooms.reduce((sum, r) => sum + roomCredits(r), 0) + doneRooms.reduce((sum, r) => sum + roomCredits(r), 0);
+            const pct = Math.round((credits / s.settings.targetCredits) * 100);
             const overTarget = credits > s.settings.targetCredits;
+            const behindBy = pace.get(p.id)?.behindBy ?? 0;
+            const behind = behindBy >= BEHIND_MIN;
             return (
-              <Card asChild key={p.id}><article className={cn("assign-column", overTarget && "assign-over", selected && "assign-target", over === p.id && "drop-over")} {...dropProps(p.id, p.id)}>
+              <Card asChild key={p.id}><article className={cn("assign-column", behind && "assign-behind", selected && "assign-target", over === p.id && "drop-over")} {...dropProps(p.id, p.id)}>
                 <header>
                   <div className="staff-cell"><i>{p.initials}</i><b>{p.name}</b></div>
-                  <span className={cn("credit-pill", overTarget && "credit-over")}>{credits.toFixed(1)} / {s.settings.targetCredits}</span>
+                  <span className={cn("pace-pill", behind ? "pace-behind" : "pace-ok")}>
+                    {behind ? <><AlertTriangle aria-hidden="true" /> {behindBy} min behind</> : <><CheckCircle2 aria-hidden="true" /> On track</>}
+                  </span>
                 </header>
-                <div className="credit-bar"><i style={{ inlineSize: `${Math.min(100, (credits / s.settings.targetCredits) * 100)}%` }} /></div>
-                {overTarget ? <p className="warn-line"><AlertTriangle aria-hidden="true" /> Over target workload</p> : null}
-                <div className="assign-chip-grid">{rooms.map(chip)}</div>
-                {doneRooms.length ? <p className="muted-line">+{doneRooms.length} completed today</p> : null}
-                {selected && s.rooms.find((r) => r.number === selected)?.attendant !== p.id ? (
-                  <Button variant="hmsPrimary" size="hmsSm" className="move-here" onClick={() => move(selected, p.id)}>Move {selected} here</Button>
+                <p className="assign-load">
+                  {rooms.length} {rooms.length === 1 ? "room" : "rooms"} left · {pct}% of a shift{doneRooms.length ? ` · ${doneRooms.length} done` : ""}
+                </p>
+                <div className={cn("credit-bar", behind && "credit-bar-behind")} role="img" aria-label={`${pct}% of a full shift`}><i style={{ inlineSize: `${Math.min(100, pct)}%` }} /></div>
+                {overTarget ? <p className="warn-line"><AlertTriangle aria-hidden="true" /> More than one shift of work</p> : null}
+                {rooms.length ? <div className="assign-chip-grid">{rooms.map(chip)}</div> : <p className="muted-line">List finished</p>}
+                {selectedRoom && selectedRoom.attendant !== p.id ? (
+                  <Button variant="hmsPrimary" size="hmsSm" className="move-here" onClick={() => move(selectedRoom.number, p.id)}>Move {selectedRoom.number} here</Button>
                 ) : null}
               </article></Card>
             );

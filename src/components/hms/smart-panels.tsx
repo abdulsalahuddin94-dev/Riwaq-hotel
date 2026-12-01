@@ -5,6 +5,8 @@ import {
   ArrowUp,
   AutoMode,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   Clock,
   Crown,
   DoorOpen,
@@ -28,6 +30,7 @@ import {
 } from "./msym";
 import { EmptyState } from "./demo-states";
 import { Button } from "@/components/ui/button";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { TextField } from "./fields";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import {
@@ -442,106 +445,109 @@ export function QrSourceTag() {
 export function AutopilotPanel() {
   const s = useHms();
   const actor = actorFor(s, "desktop");
-  const [all, setAll] = useState(false);
+  const [open, setOpen] = useState(false);
   const sorted = s.autopilot.moves.slice().sort((a, b) => b.at - a.at || b.id - a.id);
-  const moves = all ? sorted : sorted.slice(0, 5);
+  const kept = sorted.filter((m) => !m.undone);
+  const last = kept[0];
   const now = demoNow(s);
+  const summary = kept.length
+    ? `${kept.length} ${kept.length === 1 ? "room" : "rooms"} placed or moved today${last ? ` · last at ${fmtTime(last.at)}, Room ${last.room} to ${staffName(s, last.to).split(" ")[0]}` : ""}`
+    : "No moves yet today";
   return (
     <Card asChild><section className={cn("content-panel autopilot-panel", !s.autopilot.on && "autopilot-off")}>
-      <div className="section-heading">
-        <div>
+      <Collapsible open={open} onOpenChange={setOpen}>
+        <div className="autopilot-bar">
           <h2>
             <AutoMode aria-hidden="true" /> Autopilot {s.autopilot.on ? "on" : "paused"}
           </h2>
-          <p>
-            {AI_PLANNER_NAME} built today's plan at 07:30 by credits, wing and VIP arrivals, and
-            rebalances every 15 minutes when someone falls behind.
-            {s.autopilot.on
-              ? ` Next check about ${fmtTime(Math.max(now, s.autopilot.lastRebalance + 15))}.`
-              : " You're assigning by hand."}{" "}
-            Rooms you move yourself stay where you put them.
-          </p>
-        </div>
-        <div className="toolbar-actions">
-          <Button
-            variant="hmsGhost"
-            size="hmsMd"
-            onClick={() => {
-              const r = smart.runAutopilot(actor);
-              toast.success(
-                r.moved
-                  ? `Moved ${r.moved.room} to ${r.moved.to} · ${r.moved.reason}`
-                  : r.assigned
-                    ? `${r.assigned} rooms assigned`
-                    : "Lists are balanced",
-                { duration: 3000 },
-              );
-            }}
-          >
-            <Sparkles aria-hidden="true" /> Rebalance now
-          </Button>
-          <Button
-            variant={s.autopilot.on ? "hmsSecondary" : "hmsPrimary"}
-            size="hmsMd"
-            onClick={() => smart.setAutopilot(!s.autopilot.on, actor)}
-            aria-pressed={s.autopilot.on}
-          >
-            {s.autopilot.on ? (
-              <>
-                <Pause aria-hidden="true" /> Pause autopilot
-              </>
-            ) : (
-              <>
-                <Play aria-hidden="true" /> Turn on autopilot
-              </>
-            )}
-          </Button>
-        </div>
-      </div>
-      {moves.length ? (
-        <ul className="autopilot-feed">
-          {moves.map((m) => (
-            <li key={m.id} className={cn(m.undone && "autopilot-undone")}>
-              <time>{fmtTime(m.at)}</time>
-              <div>
-                <strong>
-                  {m.from
-                    ? `Moved Room ${m.room} from ${staffName(s, m.from)} to ${staffName(s, m.to)}`
-                    : `Assigned Room ${m.room} to ${staffName(s, m.to)}`}
-                </strong>
-                <span>
-                  {m.reason}
-                  {m.undone ? " · undone" : ""}
-                </span>
-              </div>
-              {!m.undone && s.rooms.find((r) => r.number === m.room)?.hk === "DIRTY" ? (
-                <Button
-                  variant="hmsGhost"
-                  size="hmsSm"
-                  onClick={() => {
-                    smart.undoMove(m.id, actor);
-                    toast.success(
-                      `Room ${m.room} back to ${m.from ? staffName(s, m.from) : "unassigned"}`,
-                      { duration: 2500 },
-                    );
-                  }}
-                >
-                  <Undo aria-hidden="true" /> Undo
-                </Button>
+          <CollapsibleTrigger asChild>
+            <Button variant="hmsGhost" size="hmsSm" className="autopilot-summary" disabled={!sorted.length}>
+              <span>
+                {summary}
+                {s.autopilot.on ? ` · next check ${fmtTime(Math.max(now, s.autopilot.lastRebalance + 15))}` : " · you're assigning by hand"}
+              </span>
+              {sorted.length ? open ? <ChevronUp aria-hidden="true" /> : <ChevronDown aria-hidden="true" /> : null}
+            </Button>
+          </CollapsibleTrigger>
+          <div className="toolbar-actions">
+            <Button
+              variant="hmsGhost"
+              size="hmsMd"
+              onClick={() => {
+                const r = smart.runAutopilot(actor);
+                toast.success(
+                  r.moved
+                    ? `Moved ${r.moved.room} to ${r.moved.to} · ${r.moved.reason}`
+                    : r.assigned
+                      ? `${r.assigned} rooms assigned`
+                      : "Lists are balanced",
+                  { duration: 3000 },
+                );
+              }}
+            >
+              <Sparkles aria-hidden="true" /> Rebalance now
+            </Button>
+            <Button
+              variant={s.autopilot.on ? "hmsSecondary" : "hmsPrimary"}
+              size="hmsMd"
+              onClick={() => smart.setAutopilot(!s.autopilot.on, actor)}
+              aria-pressed={s.autopilot.on}
+            >
+              {s.autopilot.on ? (
+                <>
+                  <Pause aria-hidden="true" /> Pause autopilot
+                </>
               ) : (
-                <span />
+                <>
+                  <Play aria-hidden="true" /> Turn on autopilot
+                </>
               )}
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <p className="muted-line">No moves yet today.</p>
-      )}
-      {sorted.length > 5 ? (
-        <Button variant="hmsGhost" size="hmsSm" onClick={() => setAll((v) => !v)}>
-          {all ? "Show fewer" : `Show all ${sorted.length} moves`}
-        </Button>
-      ) : null}
+            </Button>
+          </div>
+        </div>
+        <CollapsibleContent>
+          <p className="autopilot-rules">
+            {AI_PLANNER_NAME} built today's plan at 07:30 by workload, wing and VIP arrivals. Every 15 minutes it moves
+            one room from whoever is behind to someone with time to spare. A room it moved stays put for the rest of the
+            shift, and rooms you place yourself are never moved.
+          </p>
+          <ul className="autopilot-feed">
+            {sorted.map((m) => (
+              <li key={m.id} className={cn(m.undone && "autopilot-undone")}>
+                <time>{fmtTime(m.at)}</time>
+                <div>
+                  <strong>
+                    {m.from
+                      ? `Moved Room ${m.room} from ${staffName(s, m.from)} to ${staffName(s, m.to)}`
+                      : `Assigned Room ${m.room} to ${staffName(s, m.to)}`}
+                  </strong>
+                  <span>
+                    {m.reason}
+                    {m.undone ? " · undone" : ""}
+                  </span>
+                </div>
+                {!m.undone && s.rooms.find((r) => r.number === m.room)?.hk === "DIRTY" ? (
+                  <Button
+                    variant="hmsGhost"
+                    size="hmsSm"
+                    onClick={() => {
+                      smart.undoMove(m.id, actor);
+                      toast.success(
+                        `Room ${m.room} back to ${m.from ? staffName(s, m.from) : "unassigned"}`,
+                        { duration: 2500 },
+                      );
+                    }}
+                  >
+                    <Undo aria-hidden="true" /> Undo
+                  </Button>
+                ) : (
+                  <span />
+                )}
+              </li>
+            ))}
+          </ul>
+        </CollapsibleContent>
+      </Collapsible>
     </section></Card>
   );
 }

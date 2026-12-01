@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-01 · Simpler Assignment Board, autopilot stops bouncing rooms · @abdulsalahuddin94-dev
+- **What:** Autopilot rebalancing (`smart-engine.ts`): a room it moved once is locked for the rest of the shift; it only moves to someone who is not behind and won't become behind; after the move the receiver still has less work than the giver. New `teamPace` / `BEHIND_MIN` (20 min over the team average). Assignment Board (`desktop-pages.tsx`, `smart-panels.tsx`): autopilot is one bar with a summary line ("9 rooms placed or moved today · last at 12:00…") that opens the feed; empty Unassigned pool shrinks to one line (still a drop target); attendant cards show "On track" / "N min behind" pills and "N rooms left · N% of a shift" instead of 10.2 / 16 and per-room 0.5; room chips get their status icon plus a `StatusChip` legend; one publish state (green pill, or amber pill + Publish changes). `VERSION` 12 so the old ping-pong log is reseeded.
+- **Why:** Abdul found the page complicated. Room 419 moved four times in an hour between Tariq and Nora; the log took half the page; credit numbers and border colours had no explanation; disabled Publish + "published" said the same thing twice.
+- **Decisions:** Autopilot rule in `docs/decision-log.md` and IA. PD-10/PD-11 kept: Collapsible, Button, Card, StatusChip only, spacing tokens. Verified in a headless browser over a 90-minute demo run: no room moved twice.
+- **PR:** see below
+
 ## 2026-12-01 · Softer card shadow · @abdulsalahuddin94-dev
 - **What:** Lowered the one `--card-shadow` token to `0 1px 2px rgb(20 35 63/.03), 0 2px 6px rgb(20 35 63/.03)` (was .04 + 0 4px 12px .06). Every Card changes with it; nothing else touched.
 - **Why:** Abdul: "قلل شوية الشادو، خلي الدرجة دي هي الأستاندارد", pointing at the housekeeping status bar.

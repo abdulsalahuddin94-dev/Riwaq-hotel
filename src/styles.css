@@ -2069,3 +2069,33 @@ button.tc-day:focus-visible{outline:2px solid var(--md-sky);outline-offset:-2px}
 .ds-card.res-summary-on{--card-border-color:var(--primary)}
 .res-summary{gap:var(--space-2);margin:var(--space-2) 0}
 .fd-kpis .res-summary-on{box-shadow:inset 0 -3px var(--md-sky)}
+
+/* Assignment Board (2026-12-01): one publish state, slim autopilot bar, pace pills, room-colour legend, slim empty pool */
+.publish-state{display:inline-flex;align-items:center;gap:var(--space-1);padding:var(--space-half) var(--space-2);border-radius:var(--radius-pill);font-size:13px;font-weight:600}
+.publish-state svg{width:16px;height:16px}
+.publish-done{background:var(--success-100);color:var(--success-800)}
+.publish-pending{background:var(--warning-100);color:var(--warning-800)}
+.autopilot-bar{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-1) var(--space-2)}
+.autopilot-bar h2{margin:0;font-size:var(--fs-h2);white-space:nowrap}
+.autopilot-bar .toolbar-actions{margin-inline-start:auto}
+.autopilot-summary{min-width:0;flex:1 1 280px;justify-content:space-between;gap:var(--space-1);color:var(--muted-foreground);font-weight:500;text-align:start}
+.autopilot-summary span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.autopilot-summary svg{flex:none;width:18px;height:18px}
+.autopilot-rules{margin:var(--space-2) 0 var(--space-1);color:var(--muted-foreground);font-size:13px}
+.assign-guide{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--space-1) var(--space-2);margin:0 0 var(--space-2)}
+.assign-guide .hint-line{margin:0}
+.assign-legend{margin:0;padding:0;list-style:none}
+.assignment-layout.assignment-layout-full{grid-template-columns:1fr!important}
+.assign-pool-empty{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--space-1) var(--space-2)}
+.assign-pool-empty>span{display:inline-flex;align-items:center;gap:var(--space-1);font-weight:600;color:var(--success-800)}
+.assign-pool-empty>span svg{width:18px;height:18px}
+.assign-pool-empty small{color:var(--muted-foreground);font-size:12px}
+.assign-chip .assign-chip-status{width:14px;height:14px;color:var(--room-accent)}
+.assign-load{margin:0;color:var(--neutral-600);font-size:13px}
+.pace-pill{display:inline-flex;align-items:center;gap:var(--space-half);padding:var(--space-half) var(--space-1);border-radius:var(--radius-pill);font-size:12px;font-weight:700;white-space:nowrap}
+.pace-pill svg{width:14px;height:14px}
+.pace-ok{background:var(--success-100);color:var(--success-800)}
+.pace-behind{background:var(--error-100);color:var(--error-800)}
+.credit-bar i{background:var(--success-500)}
+.credit-bar-behind i{background:var(--error-500)}
+.ds-card.assign-behind{--card-border-color:var(--error-500)}
