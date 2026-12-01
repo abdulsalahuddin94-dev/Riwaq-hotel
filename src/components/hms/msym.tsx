@@ -109,6 +109,7 @@ export const Send = make("send");
 export const Footprints = make("directions_walk");
 export const Phone = make("call");
 export const Map3D = make("view_in_ar");
+export const MapIcon = make("map");
 export const ArrowBack = make("arrow_back");
 export const TouchApp = make("touch_app");
 export const Progress = make("progress_activity");

@@ -20,7 +20,6 @@ import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.j
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer.js";
 import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
-import { GTAOPass } from "three/examples/jsm/postprocessing/GTAOPass.js";
 import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
 import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
@@ -48,7 +47,7 @@ type RoomRec = {
   mats: THREE.MeshStandardMaterial[];
   meshes: THREE.Mesh[];
 };
-type WingRec = { no: number; node: THREE.Object3D; info: WingInfo; rooms: RoomRec[]; spots: THREE.Vector3[]; outline: THREE.Group };
+type WingRec = { no: number; node: THREE.Object3D; info: WingInfo; rooms: RoomRec[]; spots: THREE.Vector3[]; hulls: [number, number][][]; outline: THREE.Group };
 
 const DEG = Math.PI / 180;
 const BRASS = new THREE.Color("#e0b060");
@@ -129,7 +128,6 @@ class ResortMapEngine {
   camera = new THREE.PerspectiveCamera(32, 1, 0.5, 4000);
   controls: OrbitControls;
   composer: EffectComposer;
-  gtao: GTAOPass;
   bloom: UnrealBloomPass;
   sun = new THREE.DirectionalLight("#ffa35a", 3.6);
   waterNormals = waterNormalTexture();
@@ -140,6 +138,8 @@ class ResortMapEngine {
   root: THREE.Group | null = null;
   wings = new Map<number, WingRec>();
   rooms = new Map<string, RoomRec>();
+  /** download progress of the model, 0..1 */
+  loaded = 0;
   pickables: THREE.Mesh[] = [];
   ready: Promise<void>;
   container: HTMLElement | null = null;
@@ -182,7 +182,7 @@ class ResortMapEngine {
 
     // low golden sun over the sea; re-aimed at the sky's own sun once the HDRI loads
     sun.castShadow = true;
-    sun.shadow.mapSize.set(4096, 4096);
+    sun.shadow.mapSize.set(2048, 2048); // static scene, rendered once per view
     Object.assign(sun.shadow.camera, { left: -175, right: 175, top: 175, bottom: -175, near: 10, far: 900 });
     sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.4; sun.shadow.radius = 4;
     scene.add(sun, sun.target);
@@ -230,10 +230,7 @@ class ResortMapEngine {
 
     this.composer = new EffectComposer(r);
     this.composer.addPass(new RenderPass(scene, camera));
-    this.gtao = new GTAOPass(scene, camera, 800, 600);
-    this.gtao.updateGtaoMaterial({ radius: 2.5, distanceExponent: 1.5, thickness: 2, scale: 1.2, samples: 16 });
-    this.gtao.blendIntensity = 0.9;
-    this.composer.addPass(this.gtao);
+    // no screen-space AO: the baked AO from Blender already shades corners, and GTAO cost the most per frame
     // soft glow only on the brightest highlights (sun glints, lanterns): reads as a real lens
     this.bloom = new UnrealBloomPass(new THREE.Vector2(800, 600), 0.22, 0.6, 0.92);
     this.composer.addPass(this.bloom);
@@ -263,8 +260,8 @@ class ResortMapEngine {
   private load() {
     return new Promise<void>((resolve, reject) => {
       new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).load(MODEL_URL, (g) => {
-        try { this.index(g.scene); resolve(); } catch (err) { reject(err); }
-      }, (p) => { if (p.total) this.cb?.onProgress?.(p.loaded / p.total); }, reject);
+        try { this.loaded = 1; this.index(g.scene); resolve(); } catch (err) { reject(err); }
+      }, (p) => { if (p.total) { this.loaded = p.loaded / p.total; this.cb?.onProgress?.(this.loaded); } }, reject);
     });
   }
 
@@ -323,7 +320,7 @@ class ResortMapEngine {
     for (const node of wingNodes) {
       const no = +/^Wing_(\d)_/.exec(node.name)![1]!;
       const ud = node.userData;
-      const w: WingRec = { no, node, rooms: [], spots: [], outline: new THREE.Group(),
+      const w: WingRec = { no, node, rooms: [], spots: [], hulls: [], outline: new THREE.Group(),
         info: { no, name: ud["wing_name"], nameAr: ud["wing_name_ar"], description: ud["description"], rooms: [] } };
       this.wings.set(no, w);
       const merged = this.mergeByMaterial([node]);
@@ -406,6 +403,7 @@ class ResortMapEngine {
         let h = hull2d(pts);
         const cx = h.reduce((s, p) => s + p[0], 0) / h.length, cz = h.reduce((s, p) => s + p[1], 0) / h.length;
         h = h.map(([x, z]) => { const d = Math.hypot(x - cx, z - cz) || 1; return [x + ((x - cx) / d) * 3.5, z + ((z - cz) / d) * 3.5]; });
+        w.hulls.push(h);
         const y = Math.min(...c.map((r) => r.box.min.y)) + 0.35;
         const shape = new THREE.Shape(h.map(([x, z]) => new THREE.Vector2(x, -z)));
         const f = new THREE.Mesh(new THREE.ShapeGeometry(shape), fill);
@@ -452,8 +450,29 @@ class ResortMapEngine {
   // ------------------------------------------------------------------ public API
   wingList(): WingInfo[] { return [...this.wings.values()].sort((a, b) => a.no - b.no).map((w) => w.info); }
   wingSpots(no: number) { return this.wings.get(no)?.spots ?? []; }
+  /** ground outline of each group of a wing's rooms, [x, z] in metres (used to build the 2D map layout) */
+  wingHulls(no: number) { return this.wings.get(no)?.hulls ?? []; }
   roomAnchor(num: string) { return this.rooms.get(num)?.anchor ?? null; }
   isMoving() { return !!this.tween; }
+  /** Jump to the straight-down view that matches the 2D map (north up), so the next focusWing() reads as the
+   *  flat map tilting into 3D. Any running fade or flight is finished instantly. */
+  snapOverhead() {
+    if (this.fade) this.stepFade(performance.now() + 10_000);
+    this.tween = null; this.controls.enabled = true;
+    this.focus = null;
+    for (const x of this.wings.values()) x.outline.visible = false;
+    if (this.root) for (const n of this.root.children) n.traverse((o) => {
+      const m = (o as THREE.Mesh).material as THREE.Material | undefined;
+      if ((o as THREE.Mesh).isMesh && m && !o.userData["room"] && m.opacity < 1) { m.opacity = 1; m.transparent = false; m.depthWrite = true; m.needsUpdate = true; }
+    });
+    const c = this.home.target.clone();
+    this.controls.target.copy(c);
+    this.camera.position.setFromSpherical(new THREE.Spherical(520, 0.001, 0)).add(c);
+    this.camera.lookAt(c);
+    this.renderer.shadowMap.needsUpdate = true;
+  }
+  /** compile shaders and draw one frame off-screen while the 2D map is shown, so opening a wing doesn't stall */
+  warm() { this.renderer.compile(this.scene, this.camera); }
   focusedWing() { return this.focus?.no ?? null; }
 
   /** world → container pixels; null when behind the camera */
@@ -504,7 +523,7 @@ class ResortMapEngine {
       const box = new THREE.Box3().setFromObject(w.node);
       const c = box.getCenter(new THREE.Vector3()); c.y = Math.max(0, box.min.y);
       const s0 = new THREE.Spherical().setFromVector3(this.camera.position.clone().sub(this.controls.target));
-      const theta = s0.theta + 40 * DEG, phi = 44 * DEG;
+      const theta = s0.theta + 25 * DEG, phi = 46 * DEG; // tilt in from the flat map, a small turn keeps north roughly up
       this.flyOrbit(c, this.fitRadius(c, phi, theta, box), phi, theta);
     } else this.flyTo(this.home.pos.clone(), this.home.target.clone(), 1600);
     this.cb?.onWing(w?.no ?? null);

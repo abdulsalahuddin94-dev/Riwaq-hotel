@@ -161,12 +161,15 @@ One set of tokens, defined once at the end of `src/styles.css` (§Design tokens)
 - **Users table** (`.users-row`) and **one-time PIN reveal** (`.pin-reveal`): four large digit tiles, shown once.
 - **Reservation rows** (`.res-row`): time column, guest + details, room select + status chip, state pill, actions. Late rows get a soft warning wash plus the "Not arrived" pill.
 
-## 7·2. Added 2026-11-29: Live Board 3D Map
-- **View switch** (`.board-view-switch`, a `.segmented` radiogroup): Wings (grid icon) | 3D Map (`view_in_ar`), next to Filters.
-- **Map stage** (`.resort-map-stage`): 70vh (520–780px), dark walnut `#2b211b` behind the WebGL canvas. Overlays use the map's own dark glass (`rgba(43,33,27,.8)`, brass hairline `#f2c879`), not the page cards, so they read on the photo-real scene.
-- **Wing label** (`.rm-wing`): wing name (display serif) + room range, then one pill per kind of work left using the normal `status-*` tints with icon + count + word. Extra groups of the same wing get a small name tag (`.rm-wing-mini`).
-- **Room label** (`.rm-room`): status icon + room number in the status tint; the status word (and the attendant while cleaning) appears on hover/focus and on the room whose drawer is open (`.rm-room-open`, brass ring). The **status key** (`.resort-map-legend`, bottom right) names each icon with its count, so status is never colour alone. Labels nudge to the nearest free spot so they never overlap.
-- **Wristband marker** (`.rm-staff`): navy pill with watch icon + initials + state word (cleaning, paused, on the way); SOS turns red with the `sos` icon, the word "SOS" and a pulse (no pulse under reduced motion). Click opens the room.
+## 7·2. Live Board Map (2D first, 3D per wing; reworked 2026-12-01)
+- **View switch** (`.board-view-switch`, a `.segmented` radiogroup): Wings (grid icon) | Map (`map`), next to Filters.
+- **Layout** (`.resort-map`): map stage + 320px side panel, 16px gap; the panel drops under the map below 1100px.
+- **Map stage**: `Card variant="inset" padding="none" tone="media"` (`.resort-map-stage`, 72vh, 520–820px). Overlays on the map use the map's own dark glass (`rgb(43 33 27/.84)`, brass `#f2c879`) so they read on the picture; radius from `--radius-control` / `--radius-pill`, gaps from `--space-*`.
+- **2D map** (`.rm2d`): pre-rendered top-down picture of the Blender model (`public/maps/resort-topdown.webp`, north up, portrait) + SVG wing outlines (`.rm2d-hull`, brass on hover). Drag to pan; `Button hmsIcon` zoom +/- (`.rm-zoom`), Ctrl/⌘ + scroll, double-click. Zoom 1–4×.
+- **Wing marker** (`.rm-pin`): one per wing: short name + one tag ("N to do" with the list icon, or "Ready" with a check). SOS adds a red "SOS" tag and a pulse. Click opens the wing in 3D.
+- **Room chip** (`.rm-chip`): status icon + room number in the status tint; attendant initials (`.rm-initials`, navy) when someone is in that room; SOS = red rim + pulse. Shown on the 2D map from 2.4× zoom and on every room in 3D. Brass ring = drawer open (`.rm-chip-open`). Status words are in the chip's tooltip/label and in the side panel, so status is never colour alone.
+- **3D wing view** (`.rm3d`): fades in over the 2D map once drawn, camera at 46° and turned 25°. Bar top-left (`.rm-bar`): "All wings" `Button hmsSecondary` + wing name. Esc goes back. While the model prepares, a small pill (`.rm-loading`) shows progress over the still-usable 2D map.
+- **Side panel** (`Card variant="inset"`, `.rm-side`): everything the map leaves out. Overview: SOS rows (`.rm-row-sos`), each wing with its work-left `StatusChip`s, attendants on shift (initials + live line). Wing: `StatusChip` counts, "Needs work" rooms (number + status + attendant), attendants here, back button. Rows are buttons (`.rm-row`) that open the room or wing.
 - Status roof colours on the 3D buildings are not used (owner: looked cartoonish).
 ## 7·2. Added 2026-11-29 (smart resort, `smart-panels.tsx`)
 - **SOS banner** (`.sos-banner`): 2px terracotta border, pulsing SOS disc (stops under reduced motion), name + wing + room + time, Call / Send security / Resolved. Amber variant `.sos-banner-security` once security is on the way.
