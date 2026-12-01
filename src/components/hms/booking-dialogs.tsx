@@ -4,12 +4,14 @@ import {
   BedDouble,
   CalendarDays,
   CheckCircle2,
+  Clock,
   Crown,
   KeyRound,
   LogIn,
   LogOut,
   Phone,
   Receipt,
+  Users,
   X,
   Zap,
 } from "./msym";
@@ -937,7 +939,7 @@ function BookingSheet({ id, onClose }: { id: string | null; onClose: () => void 
   const res = id ? s.reservations.find((r) => r.id === id) : undefined;
   return (
     <Sheet open={!!res} onOpenChange={(o) => !o && onClose()}>
-      <SheetContent side="right" className="room-drawer booking-sheet w-full overflow-y-auto p-0 sm:max-w-[520px]" data-platform="desktop">
+      <SheetContent side="right" className="room-drawer booking-sheet w-full p-0 sm:max-w-[560px]" data-platform="desktop">
         {res ? <BookingDetail s={s} res={res} /> : null}
       </SheetContent>
     </Sheet>
@@ -956,31 +958,38 @@ function BookingDetail({ s, res }: { s: HmsState; res: Reservation }) {
   const upgraded = pricedType(res) !== res.roomType;
   const assignable = res.status === "expected" ? freeRooms(s, res.roomType, res.arrivalDate, res.nights, res.id).filter((r) => !(res.arrivalDate <= DEMO_DATE && r.occupancy === "OCCUPIED")) : [];
   return (
-    <div className="drawer-body booking-detail">
+    <div className="booking-detail">
       <header className="booking-head">
+        <div className="booking-heading-row">
+          <span className="booking-guest-avatar" aria-hidden="true">{res.guestName.replace(/^(Mr\.|Mrs\.|Ms\.)\s*/, "").split(" ").filter(Boolean).map((part) => part.charAt(0)).slice(0, 2).join("")}</span>
+          <div className="booking-identity">
+            <SheetTitle className="booking-name">
+              {res.guestName}
+              {res.vip ? <Crown aria-label="VIP" className="arrival-vip" /> : null}
+            </SheetTitle>
+            <SheetDescription>{res.code} · {res.source}</SheetDescription>
+          </div>
+        </div>
+        <div className="booking-meta-row">
         <span className={cn("bar-state", `bar-${state}`)}>
           <Icon aria-hidden="true" /> {meta.label}
         </span>
-        <SheetTitle className="booking-name">
-          {res.vip ? <Crown aria-label="VIP" className="arrival-vip" /> : null}
-          {res.guestName}
-        </SheetTitle>
-        <SheetDescription>
-          {res.code} · {res.source} · {res.guests} guest{res.guests > 1 ? "s" : ""}
-        </SheetDescription>
+        <span className="booking-guest-count"><Users aria-hidden="true" />{res.guests} guest{res.guests > 1 ? "s" : ""}</span>
+        </div>
       </header>
 
-      <dl className="fact-grid">
-        <div><dt>Arrival</dt><dd>{fmtDay(res.arrivalDate)}{res.status === "expected" ? ` · ${res.expectedCheckIn}` : ""}</dd></div>
-        <div><dt>Departure</dt><dd>{fmtDay(resEnd(res))} · {res.expectedCheckOut}</dd></div>
-        <div><dt>Nights</dt><dd>{res.nights}</dd></div>
-        <div>
-          <dt>Room</dt>
-          <dd>{room ? `${room.number} · ${room.type} · ${wingShort(room.floor)}` : `No room yet · ${res.roomType}`}</dd>
-        </div>
-        <div><dt>Phone</dt><dd><bdi dir="ltr">{res.phone}</bdi></dd></div>
-        <div><dt>Payment</dt><dd>{res.payment === "Cash" ? "Pay at the hotel" : res.payment === "Company" ? "Company account" : "Card"}</dd></div>
-      </dl>
+      <div className="booking-detail-scroll" tabIndex={0} aria-label="Booking details">
+      <section className="booking-stay-section">
+        <h3><CalendarDays aria-hidden="true" /> Stay details <span>{nightsLabel(res.nights)}</span></h3>
+        <dl className="booking-date-range">
+          <div><dt>Arrival</dt><dd>{fmtDay(res.arrivalDate)}</dd>{res.status === "expected" ? <span><Clock aria-hidden="true" />{res.expectedCheckIn}</span> : null}</div>
+          <div><dt>Departure</dt><dd>{fmtDay(resEnd(res))}</dd><span><Clock aria-hidden="true" />{res.expectedCheckOut}</span></div>
+        </dl>
+        <dl className="booking-facts">
+          <div><dt><BedDouble aria-hidden="true" /> Room</dt><dd>{room ? `${room.number} · ${room.type} · ${wingShort(room.floor)}` : `No room yet · ${res.roomType}`}</dd></div>
+          <div><dt><Phone aria-hidden="true" /> Phone</dt><dd><bdi dir="ltr">{res.phone}</bdi></dd></div>
+          <div><dt><Receipt aria-hidden="true" /> Payment</dt><dd>{res.payment === "Cash" ? "Pay at the hotel" : res.payment === "Company" ? "Company account" : "Card"}</dd></div>
+        </dl>
 
       {room && open ? (
         <div className="booking-room-live">
@@ -988,37 +997,61 @@ function BookingDetail({ s, res }: { s: HmsState; res: Reservation }) {
           <StatusChip status={displayStatus(room, s.settings)} />
         </div>
       ) : null}
+      </section>
 
-      <section className="folio-box">
+      <section className="booking-price-section">
+        <h3><Receipt aria-hidden="true" /> Rate breakdown</h3>
         <RateLines type={pricedType(res)} arrival={res.arrivalDate} nights={res.nights} />
         {upgraded ? <p className="muted-line"><ArrowUp aria-hidden="true" className="inline-icon" /> In a {res.roomType} room at the {pricedType(res)} rate (complimentary upgrade)</p> : null}
         <p className="folio-total"><span>Stay total</span><b>{fmtQar(total)}</b></p>
       </section>
 
       {res.notes || res.prefs?.length ? (
-        <div className="likes-box">
+        <section className="booking-preferences">
+          <h3><Crown aria-hidden="true" /> Guest preferences</h3>
+          <div className="likes-box">
           {res.prefs?.length ? <strong><Crown aria-hidden="true" /> Returning guest · {res.stays} stays</strong> : null}
           {res.prefs?.length ? <span>{res.prefs.join(" · ")}</span> : null}
           {res.notes ? <span>Note: {res.notes}</span> : null}
         </div>
+        </section>
       ) : null}
 
+      {res.history?.length || res.followUps.length ? (
+        <section className="booking-history">
+          <h3><Clock aria-hidden="true" /> History</h3>
+          <ul>
+            {[...(res.history ?? []).map((h) => ({ at: h.at, by: h.by, text: h.text })), ...res.followUps.map((f) => ({ at: f.at, by: f.by, text: `Call · ${f.outcome.replace("_", " ")}${f.note ? ` · ${f.note}` : ""}` }))]
+              .sort((a, b) => b.at - a.at)
+              .map((h, i) => (
+                <li key={i}>
+                  <time>{fmtTime(h.at)}</time>
+                  <span>{h.text}</span>
+                  <small>{staffName(s, h.by)}</small>
+                </li>
+              ))}
+          </ul>
+        </section>
+      ) : null}
+      </div>
+
       {open ? (
-        <div className="booking-actions">
+        <footer className="booking-action-footer">
+          <div className="booking-actions">
           {arrivesNow ? (
-            <Button variant="hmsPrimary" size="hmsMd" onClick={() => bookingUi.open({ kind: "checkin", id: res.id })}>
+            <Button className="booking-primary-action" variant="hmsPrimary" size="hmsMd" onClick={() => bookingUi.open({ kind: "checkin", id: res.id })}>
               <LogIn aria-hidden="true" /> Check in
             </Button>
           ) : null}
           {res.status === "checked_in" ? (
-            <Button variant="hmsPrimary" size="hmsMd" onClick={() => bookingUi.open({ kind: "checkout", id: res.id })}>
+            <Button className="booking-primary-action" variant="hmsPrimary" size="hmsMd" onClick={() => bookingUi.open({ kind: "checkout", id: res.id })}>
               <LogOut aria-hidden="true" /> {resEnd(res) > DEMO_DATE ? "Check out early" : "Check out"}
             </Button>
           ) : null}
-          <Button variant="hmsSecondary" size="hmsMd" onClick={() => bookingUi.open({ kind: "change", id: res.id, proposal: { focus: "dates" } })}>
+          <Button variant="hmsGhost" size="hmsMd" onClick={() => bookingUi.open({ kind: "change", id: res.id, proposal: { focus: "dates" } })}>
             <CalendarDays aria-hidden="true" /> {res.status === "checked_in" ? "Extend or shorten" : "Change dates"}
           </Button>
-          <Button variant="hmsSecondary" size="hmsMd" onClick={() => bookingUi.open({ kind: "change", id: res.id, proposal: { focus: "room" } })}>
+          <Button variant="hmsGhost" size="hmsMd" onClick={() => bookingUi.open({ kind: "change", id: res.id, proposal: { focus: "room" } })}>
             <ArrowUp aria-hidden="true" /> Move or upgrade
           </Button>
           {res.status === "expected" && !res.roomId && assignable.length ? (
@@ -1038,29 +1071,13 @@ function BookingDetail({ s, res }: { s: HmsState; res: Reservation }) {
               }))}
             />
           ) : null}
+          </div>
           {res.status === "expected" ? (
-            <Button variant="hmsGhost" size="hmsMd" onClick={() => bookingUi.open({ kind: "cancel", id: res.id })}>
+            <Button className="booking-cancel-action" variant="hmsGhost" size="hmsMd" onClick={() => bookingUi.open({ kind: "cancel", id: res.id })}>
               <X aria-hidden="true" /> Cancel booking
             </Button>
           ) : null}
-        </div>
-      ) : null}
-
-      {res.history?.length || res.followUps.length ? (
-        <section className="booking-history">
-          <h3>History</h3>
-          <ul>
-            {[...(res.history ?? []).map((h) => ({ at: h.at, by: h.by, text: h.text })), ...res.followUps.map((f) => ({ at: f.at, by: f.by, text: `Call · ${f.outcome.replace("_", " ")}${f.note ? ` · ${f.note}` : ""}` }))]
-              .sort((a, b) => b.at - a.at)
-              .map((h, i) => (
-                <li key={i}>
-                  <time>{fmtTime(h.at)}</time>
-                  <span>{h.text}</span>
-                  <small>{staffName(s, h.by)}</small>
-                </li>
-              ))}
-          </ul>
-        </section>
+        </footer>
       ) : null}
     </div>
   );

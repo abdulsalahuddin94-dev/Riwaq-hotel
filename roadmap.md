@@ -1,5 +1,7 @@
 # Roadmap — Riwaq demo
 
+- [x] Refine the booking side drawer and verify its existing actions and independent scrolling
+
 - [x] Make the Front Desk corners much more rounded (cards, calendar, wing groups, bars, tiles)
 
 - [x] Arrange and verify four aligned Front Desk cards with independent scrolling

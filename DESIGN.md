@@ -92,4 +92,5 @@ Rounded but not bubbly: 10–24px radii by size. Room tiles 16px, cards and pane
 - Don't use real hotel logos or photos.
 
 ## Front Desk visual refinement
+The booking side drawer has a fixed guest identity header and action footer, scrolling stay details and history, aligned date and fact rows, and a prominent sky-tinted stay total. It uses shared 44px controls, rounded token-based corners and the existing booking actions without altering calculations or state.
 The calendar uses an unframed workspace, a single divided metrics band, separated date/action and search/filter rows, 48px room rows and 32px reservation bars. Confirmed stays use cool sky-blue surfaces with an inset rail; orange is reserved for today’s arrivals. Room/date headers stay sticky; narrow widths scroll the calendar without compressing names.
