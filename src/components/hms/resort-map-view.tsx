@@ -293,7 +293,7 @@ function Resort3D({
         let route = routes.current.get(staff.id);
         if (!route || route.key !== key) { route = { key, since: now }; routes.current.set(staff.id, route); }
         const from = (fromRoom ? mapLayout.rooms[fromRoom] : undefined) ?? [to[0], to[1] + 8];
-        const point = trackingPoint(from, to, (now - route.since) / 1000, line.kind === "walking", reduced);
+        const point = trackingPoint(from, to, (now - route.since) / 1000, line.kind === "walking", reduced, staff.id);
         const p = e.trackingProject(point.x, point.z);
         el.style.visibility = p ? "visible" : "hidden";
         if (p) el.style.transform = `translate(${p[0]}px, ${p[1]}px) translate(-50%, -50%)`;

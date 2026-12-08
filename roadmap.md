@@ -1,5 +1,7 @@
 # Roadmap — Marsa Dhahab demo
 
+- [x] Bring the housekeeper view closer, shrink its arrows, and give every arrow its own heading with slow live movement
+
 - [x] Add simulated housekeeper arrows and a locked top-down tracking view to the resort map; verify rendered arrows and movement/lock rules
 
 - [x] Move the readiness donut below Ask Ai and notifications in the Live Board banner

@@ -14,7 +14,7 @@
   by the React component, which reads positions from `project()` once per frame (onFrame).
 */
 import * as THREE from "three";
-import { trackingPolicy } from "./tracking";
+import { trackingPolicy, trackingFrame } from "./tracking";
 import { mapLayout } from "./layout";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { RGBELoader } from "three/examples/jsm/loaders/RGBELoader.js";
@@ -586,11 +586,12 @@ class ResortMapEngine {
     this.inset = this.insetTo = 0;
     this.applyInset();
     if (active) {
-      const b = mapLayout.home;
+      // Frame the rooms, not the whole resort rectangle: the housekeeper view reads a tight top-down picture.
+      const b = Object.keys(mapLayout.rooms).length ? trackingFrame(mapLayout.rooms) : mapLayout.home;
       const box = new THREE.Box3(new THREE.Vector3(b.minX, 0, b.minZ), new THREE.Vector3(b.maxX, 12, b.maxZ));
       const target = box.getCenter(new THREE.Vector3());
       const polar = 0.001;
-      const radius = this.fitRadius(target, polar, 0, box, 0.78);
+      const radius = this.fitRadius(target, polar, 0, box, 0.92);
       this.controls.target.copy(target);
       this.camera.position.setFromSpherical(new THREE.Spherical(radius, polar, 0)).add(target);
       this.camera.lookAt(target);

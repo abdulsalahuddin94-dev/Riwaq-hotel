@@ -4,8 +4,10 @@
 #   card: "#ffffff", border: "#cfdbe6", ready: "#0d9488", inspect: "#4389b1", cleaning: "#d97706", dirty: "#dc2626",
 #   ooo: "#1e2a3e", oos: "#9aa6b4", font: Inter, icons: Material Symbols Rounded }
 # Welcome readiness gauge: soft sky → sky ring with soft-sky check icon; status colors unchanged.
-# Resort tracking: shared Button and glass Card, sky navigation arrows with name labels; locked north-up
-#   camera, explicit simulated wristband status, independent staff-list scrolling and reduced-motion support.
+# Resort tracking: shared Button and glass Card, small (22px) sky navigation arrows with a soft position halo and
+#   name labels; locked north-up camera framed on the rooms themselves, one slow stroll pace, a per-person bearing
+#   and a slow idle turn so no arrow freezes; explicit simulated wristband status, independent staff-list scrolling
+#   and reduced-motion support.
 # Desktop sidebar: hotel emblem and English hotel name only; other brand placements unchanged.
 # Desktop sidebar ornament: oriental rosette (12-fold outer, 8-fold girih inner) drawn 760px so only its
 #   centre shows in the rail, opacity .19, navy with brass inner star; the whole ornament is one group

@@ -1547,10 +1547,12 @@ img.staff-avatar-photo{display:block;border-radius:50%;object-fit:cover;backgrou
 .rm-tracking-person small svg{width:16px;height:16px;flex:none}
 .rm-tracking-person-on{background:var(--info-100);color:var(--info-800)}
 .rm-staff-markers{position:absolute;inset:0;z-index:4;pointer-events:none}
-.rm-staff-marker{position:absolute;top:0;left:0;visibility:hidden;pointer-events:auto;display:flex;flex-direction:column;gap:var(--space-half);width:80px;height:72px;padding:0;background:transparent;will-change:transform;color:var(--md-sky)}
+.rm-staff-marker{position:absolute;top:0;left:0;visibility:hidden;pointer-events:auto;display:flex;flex-direction:column;align-items:center;gap:var(--space-half);width:64px;height:46px;padding:0;background:transparent;will-change:transform;color:var(--md-sky)}
 .rm-staff-marker:hover{background:transparent}
-.rm-staff-marker>svg{width:40px;height:40px;overflow:visible;transform:rotate(var(--staff-heading,0deg));fill:currentColor;stroke:var(--card);stroke-width:2;filter:drop-shadow(var(--card-shadow))}
-.rm-staff-marker>span{padding:var(--space-half) var(--space-1);background:var(--card);color:var(--foreground);border-radius:var(--radius-pill);font-size:11px;font-weight:700;box-shadow:var(--card-shadow)}
+/* soft position halo, like a navigation cursor: the arrow reads as a live position, not a pin */
+.rm-staff-marker::before{content:"";position:absolute;top:11px;left:50%;translate:-50% -50%;width:30px;height:30px;border-radius:50%;background:radial-gradient(circle, color-mix(in oklab, currentColor 32%, transparent) 0 42%, transparent 72%);pointer-events:none}
+.rm-staff-marker>svg{position:relative;z-index:1;width:22px;height:22px;overflow:visible;transform:rotate(var(--staff-heading,0deg));fill:currentColor;stroke:var(--card);stroke-width:3;filter:drop-shadow(var(--card-shadow))}
+.rm-staff-marker>span{position:relative;z-index:1;padding:1px 6px;background:var(--card);color:var(--foreground);border-radius:var(--radius-pill);font-size:10px;font-weight:700;line-height:1.4;box-shadow:var(--card-shadow)}
 .rm-staff-marker-on{z-index:5;color:var(--md-navy)}
 .rm-staff-marker-on>span{background:var(--md-navy);color:var(--primary-foreground)}
 .rm-staff-marker-sos{color:var(--error-600)}

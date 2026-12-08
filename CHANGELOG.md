@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-08 · Closer, livelier housekeeper view · @abdulsalahuddin94-dev
+- **What:** The housekeeper view now frames the rooms themselves instead of the whole resort rectangle, so the picture sits roughly twice as close. Navigation arrows shrank from 40px to 22px and gained a soft position halo and a tighter name pill, like a phone navigation cursor. Each arrow keeps its own bearing instead of every stationary one facing the same way, and a stationary attendant now turns slowly around their room so no arrow looks frozen. Walking is one constant slow stroll (1.4 m/s, 12–150 s per hop) instead of a fixed 45 s.
+- **Why:** Abdul: the view had to be closer, the arrows smaller and more like the mobile navigation arrow, and the arrows must not all point the same way or sit still.
+- **Decisions:** Presentation only — positions, headings and the slow turn stay simulated from wristband/queue data, reduced motion still freezes every arrow, and no room or staff state changes. The frame and pace rules have focused tests.
+- **Checks:** Seven focused tests pass (lock policy, slow pace, hop duration, stationary and reduced-motion markers, idle turn, heading spread, closer frame). A live browser check of the rendered view was still running when this entry was written.
+- **PR:** — (PR/merge tooling unavailable in this sandbox; saved via the connected repository).
+
 ## 2026-12-08 · Locked housekeeper tracking view · @abdulsalahuddin94-dev
 - **What:** Added Track housekeepers to the resort map: a fixed north-up overview, named navigation arrows, selectable portrait/status list and Exit housekeeper view. Rotation, pan, zoom and room/wing flights are disabled during tracking; Escape exits. Walking arrows interpolate toward their queued room; other activity states stay stationary, including all arrows with reduced motion.
 - **Why:** Owner requested moving housekeeper arrows like navigation maps in an upper view, with camera movement locked.
