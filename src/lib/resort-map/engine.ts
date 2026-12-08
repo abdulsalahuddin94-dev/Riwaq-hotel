@@ -583,7 +583,13 @@ class ResortMapEngine {
     this.setHoverWing(null);
     this.setHoverRoom(null);
     this.focus = null;
-    this.inset = this.insetTo = 0;
+    // The housekeeper panel covers the right of the stage: keep the rooms inside the free area left of it, so no
+    // name pill can end up hidden under the card. On narrow screens the panel is a bottom strip, so only a panel
+    // that is clearly a side panel counts as an inset.
+    const panel = this.container?.querySelector(".rm-tracking-panel") as HTMLElement | null;
+    const pw = panel ? panel.getBoundingClientRect().width : 0;
+    this.insetTo = active && pw > 0 && pw < this.W * 0.5 ? Math.round(pw + 16) : 0;
+    this.inset = this.insetTo;
     this.applyInset();
     if (active) {
       // Frame the rooms, not the whole resort rectangle: the housekeeper view reads a tight top-down picture.
