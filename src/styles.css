@@ -1530,6 +1530,31 @@ img.staff-avatar-photo{display:block;border-radius:50%;object-fit:cover;backgrou
 .rm-row-num{min-width:36px;font-weight:700}
 .rm-row-sos{background:var(--error-100);color:var(--error-800)}.rm-row-sos svg{width:18px;height:18px;flex:none}.rm-row-sos:hover{background:var(--error-100)}
 .rm-empty{display:flex;align-items:center;gap:var(--space-1);color:var(--muted-foreground);font-size:13px}.rm-empty svg{width:18px;height:18px;color:var(--success-600)}
+/* Housekeeper tracking: fixed north-up camera, simulated navigation arrows. */
+.rm-track-toolbar{position:absolute;z-index:8;top:calc(40px + var(--space-2) * 2);left:var(--space-2);display:flex;align-items:center;flex-wrap:wrap;gap:var(--space-1);max-width:calc(100% - var(--space-3))}
+.rm-track-toolbar svg{width:16px;height:16px;flex:none}
+.rm-track-note{display:inline-flex;align-items:center;gap:var(--space-half);padding:var(--space-1);border-radius:var(--radius-pill);background:var(--glass-bg);color:var(--foreground);font-size:12px}
+.resort-map-stage:has([data-tracking="true"]) .rm-wingbar{display:none}
+.resort-map-stage:has([data-tracking="true"]) .rm-track-toolbar{top:var(--space-2)}
+.rm-tracking-panel{position:absolute;z-index:7;right:var(--space-2);bottom:var(--space-2);width:min(288px,calc(100% - var(--space-3)));max-height:55%;display:flex;flex-direction:column;gap:var(--space-1)}
+.rm-tracking-panel .rm-drawer-head{flex:none}
+.rm-tracking-list{overflow-y:auto;overscroll-behavior:contain;display:grid;gap:var(--space-half);scrollbar-width:thin}
+.rm-tracking-person{width:100%;height:auto;min-height:64px;justify-content:flex-start;gap:var(--space-1);padding:var(--space-1);text-align:start;white-space:normal}
+.rm-tracking-person>.staff-avatar{width:32px;height:32px;flex:none;border-radius:var(--radius-pill)}
+.rm-tracking-person>span{min-width:0;display:grid;gap:var(--space-half)}
+.rm-tracking-person strong{font-size:13px}
+.rm-tracking-person small{display:flex;align-items:center;gap:var(--space-half);color:var(--muted-foreground);font-size:11px;line-height:1.4}
+.rm-tracking-person small svg{width:16px;height:16px;flex:none}
+.rm-tracking-person-on{background:var(--info-100);color:var(--info-800)}
+.rm-staff-markers{position:absolute;inset:0;z-index:4;pointer-events:none}
+.rm-staff-marker{position:absolute;top:0;left:0;visibility:hidden;pointer-events:auto;display:flex;flex-direction:column;gap:var(--space-half);width:80px;height:72px;padding:0;background:transparent;will-change:transform;color:var(--md-sky)}
+.rm-staff-marker:hover{background:transparent}
+.rm-staff-marker>svg{width:40px;height:40px;overflow:visible;transform:rotate(var(--staff-heading,0deg));fill:currentColor;stroke:var(--card);stroke-width:2;filter:drop-shadow(var(--card-shadow))}
+.rm-staff-marker>span{padding:var(--space-half) var(--space-1);background:var(--card);color:var(--foreground);border-radius:var(--radius-pill);font-size:11px;font-weight:700;box-shadow:var(--card-shadow)}
+.rm-staff-marker-on{z-index:5;color:var(--md-navy)}
+.rm-staff-marker-on>span{background:var(--md-navy);color:var(--primary-foreground)}
+.rm-staff-marker-sos{color:var(--error-600)}
+@media(max-width:767px){.rm-track-toolbar{top:160px}.rm-tracking-panel{max-height:24%;width:calc(100% - var(--space-3))}.rm-tracking-panel h3{font-size:16px}.rm-tracking-person{min-height:56px}.rm-track-note{font-size:11px}}
 /* ───────── Smart resort (event engine, sensors, wristbands, autopilot, assistant) · 2026-11-29 ───────── */
 .heading-tools,.welcome-tools{display:flex;align-items:center;gap:10px;align-self:start}
 .welcome-hero>.welcome-tools{position:relative;z-index:2;grid-column:2;grid-row:1;justify-self:end}

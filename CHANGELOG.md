@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-08 · Locked housekeeper tracking view · @abdulsalahuddin94-dev
+- **What:** Added Track housekeepers to the resort map: a fixed north-up overview, named navigation arrows, selectable portrait/status list and Exit housekeeper view. Rotation, pan, zoom and room/wing flights are disabled during tracking; Escape exits. Walking arrows interpolate toward their queued room; other activity states stay stationary, including all arrows with reduced motion.
+- **Why:** Owner requested moving housekeeper arrows like navigation maps in an upper view, with camera movement locked.
+- **Decisions:** Presentation only, based on existing simulated wristband/queue data and explicitly labelled simulated. No GPS, external map service, backend or operational-state changes. Pure lock and movement rules have focused tests.
+- **Checks:** Five focused tests pass; browser screenshot confirms the real model, named arrows and simulated staff list. Full selection/exit and phone walkthrough were not completed because software 3D rendering timed out; real-device smoothness remains unverified. Impeccable/Intent skills are unavailable in this environment.
+- **PR:** — (PR/merge tooling unavailable in this sandbox; saved via the connected repository).
+
 ## 2026-12-01 · No in-room dining · @abdulsalahuddin94-dev
 - **What:** In-room dining is no longer offered: "Send a request to housekeeping" shows Housekeeping and Something not working only, the demo's dining requests became housekeeping items, and the QR simulation sends blanket + water and a TV repair instead of food. `VERSION` 16. In the Marsa staff app the guest page drops In-room dining and the housekeeper's centre button is now **Up next** (opens the AI's next room) instead of QR Scan, because the wristband tap already identifies the room.
 - **Why:** Abdul: remove In-room dining from the guest page; with the wristband the QR scan no longer makes sense.

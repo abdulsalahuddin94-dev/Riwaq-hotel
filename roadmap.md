@@ -1,5 +1,7 @@
 # Roadmap — Marsa Dhahab demo
 
+- [x] Add simulated housekeeper arrows and a locked top-down tracking view to the resort map; verify rendered arrows and movement/lock rules
+
 - [x] Move the readiness donut below Ask Ai and notifications in the Live Board banner
 
 - [x] Apply owner-approved Marsa Dhahab-only branding and verify desktop/mobile labels and export attribution

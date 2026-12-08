@@ -14,6 +14,8 @@
   by the React component, which reads positions from `project()` once per frame (onFrame).
 */
 import * as THREE from "three";
+import { trackingPolicy } from "./tracking";
+import { mapLayout } from "./layout";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { RGBELoader } from "three/examples/jsm/loaders/RGBELoader.js";
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
@@ -254,6 +256,7 @@ class ResortMapEngine {
   clock = new THREE.Clock();
   ro: ResizeObserver | null = null;
   private v = new THREE.Vector3();
+  tracking = false;
 
   constructor() {
     const r = (this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" }));
@@ -354,6 +357,7 @@ class ResortMapEngine {
     el.addEventListener("pointerleave", () => { this.lastMove = null; this.setHoverWing(null); this.setHoverRoom(null); el.style.cursor = ""; });
     el.addEventListener("pointerdown", (e) => { this.downAt = [e.clientX, e.clientY]; });
     el.addEventListener("pointerup", (e) => {
+      if (!trackingPolicy(this.tracking).canPickRoom) return;
       if (!this.downAt || Math.hypot(e.clientX - this.downAt[0], e.clientY - this.downAt[1]) > (e.pointerType === "mouse" ? 5 : 12)) return;
       const room = this.pick(e);
       if (!room) return;
@@ -547,6 +551,8 @@ class ResortMapEngine {
     this.renderer.setAnimationLoop((now) => this.frame(now));
   }
   unmount() {
+    this.tracking = false;
+    this.controls.enabled = true;
     this.renderer.setAnimationLoop(null);
     this.ro?.disconnect(); this.ro = null;
     this.renderer.domElement.remove();
@@ -560,6 +566,7 @@ class ResortMapEngine {
     this.renderer.setSize(w, h, false);
     this.renderer.domElement.style.width = w + "px"; this.renderer.domElement.style.height = h + "px";
     this.composer.setSize(w, h);
+    if (this.tracking) this.setTrackingMode(true);
   }
 
   // ------------------------------------------------------------------ public API
@@ -568,6 +575,33 @@ class ResortMapEngine {
   /** ground outline of each group of a wing's rooms, [x, z] in metres */
   wingHulls(no: number) { return this.wings.get(no)?.hulls ?? []; }
   roomAnchor(num: string) { return this.rooms.get(num)?.anchor ?? null; }
+  /** North-up overview; camera gestures and room flights stay disabled until tracking exits. */
+  setTrackingMode(active: boolean) {
+    this.tracking = active;
+    this.tween = null;
+    this.controls.enabled = trackingPolicy(active).canOrbit;
+    this.setHoverWing(null);
+    this.setHoverRoom(null);
+    this.focus = null;
+    this.inset = this.insetTo = 0;
+    this.applyInset();
+    if (active) {
+      const b = mapLayout.home;
+      const box = new THREE.Box3(new THREE.Vector3(b.minX, 0, b.minZ), new THREE.Vector3(b.maxX, 12, b.maxZ));
+      const target = box.getCenter(new THREE.Vector3());
+      const polar = 0.001;
+      const radius = this.fitRadius(target, polar, 0, box, 0.78);
+      this.controls.target.copy(target);
+      this.camera.position.setFromSpherical(new THREE.Spherical(radius, polar, 0)).add(target);
+      this.camera.lookAt(target);
+    } else {
+      this.controls.target.copy(this.home.target);
+      this.camera.position.copy(this.home.pos);
+      this.camera.lookAt(this.home.target);
+    }
+    this.camera.updateMatrixWorld();
+  }
+  trackingProject(x: number, z: number) { return this.project(new THREE.Vector3(x, 12, z)); }
   isMoving() { return !!this.tween; }
   /** Overview camera: north up, tilted 56° from straight down, framing the given ground rectangle by height only,
    *  so the same distance works at any canvas width (wider canvases just show more on the sides). Becomes "home" (where focusWing(null) returns) and the camera jumps there. */
@@ -602,6 +636,7 @@ class ResortMapEngine {
   }
   /** zoom toward / away from the current target (buttons) */
   zoomBy(f: number) {
+    if (!trackingPolicy(this.tracking).canZoom) return;
     const s0 = new THREE.Spherical().setFromVector3(this.camera.position.clone().sub(this.controls.target));
     const r = THREE.MathUtils.clamp(s0.radius * f, this.controls.minDistance, this.controls.maxDistance);
     this.flyOrbit(this.controls.target.clone(), r, s0.phi, s0.theta, 350, 0);
@@ -650,6 +685,7 @@ class ResortMapEngine {
   }
 
   focusWing(no: number | null, force = false) {
+    if (this.tracking) return;
     const w = no ? this.wings.get(no) ?? null : null;
     if (w === this.focus && !force) return;
     this.glowWing(this.hoverWing, 0); this.hoverWing = null;
@@ -667,6 +703,7 @@ class ResortMapEngine {
   /** Fly to just in front of one room, looking at its facade (the model's rooms face their local -Z), then call
    *  done(). Focuses the room's wing too. The rest of the resort always stays fully drawn. */
   focusRoom(num: string, done?: () => void) {
+    if (this.tracking) return;
     const room = this.rooms.get(num);
     if (!room) { done?.(); return; }
     const w = this.wings.get(room.wing) ?? null;
@@ -741,7 +778,7 @@ class ResortMapEngine {
     return hit ? this.rooms.get(hit.object.userData["room"]) ?? null : null;
   }
   private handleHover() {
-    if (!this.lastMove || this.tween || !this.root) return;
+    if (this.tracking || !this.lastMove || this.tween || !this.root) return;
     const e = this.lastMove; this.lastMove = null;
     const room = this.pick(e);
     this.renderer.domElement.style.cursor = room ? "pointer" : "";
@@ -756,7 +793,7 @@ class ResortMapEngine {
     this.seaDetail.offset.x -= dt * 0.02; this.seaDetail.offset.y += dt * 0.013; this.time.value += dt;
     this.ao.enabled = this.camera.position.distanceTo(this.controls.target) < 260;
     this.stepTween(now); this.stepInset(); this.handleHover();
-    this.controls.update();
+    if (!this.tracking) this.controls.update();
     this.composer.render();
     this.cb?.onFrame();
   }

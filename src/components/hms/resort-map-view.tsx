@@ -20,12 +20,15 @@ import { displayStatus, type HmsState } from "@/lib/hms-store";
 import type { ResortMapEngine } from "@/lib/resort-map/engine";
 import { MAP_POSTER, mapLayout } from "@/lib/resort-map/layout";
 import { cn } from "@/lib/utils";
+import { Navigation, LockKeyhole, Users, Footprints, Pause, Sparkles } from "lucide-react";
+import { trackingPoint } from "@/lib/resort-map/tracking";
+import { StaffAvatar } from "./illustrations";
 
 /** work still to do in a wing */
 const TODO: RoomStatus[] = ["DIRTY", "CLEANING", "AWAITING_INSPECTION", "BLOCKED_OOO", "BLOCKED_OOS"];
 const ORDER: RoomStatus[] = ["BLOCKED_OOO", "BLOCKED_OOS", "DIRTY", "CLEANING", "AWAITING_INSPECTION", "DND", "OCCUPIED", "READY"];
 
-type Marker = { staff: Staff; line: LiveLine };
+type Marker = { staff: Staff; line: LiveLine; fromRoom: string | undefined };
 
 let preload: Promise<ResortMapEngine> | null = null;
 let engineObj: ResortMapEngine | null = null; // set as soon as the download starts, for its progress
@@ -55,6 +58,8 @@ export function ResortMapView({
   openRoom?: string | null;
 }) {
   const [wing, setWing] = useState<number | null>(null); // null = whole resort
+  const [tracking, setTracking] = useState(false);
+  const [selectedStaff, setSelectedStaff] = useState<string | null>(null);
   const [hoverWing, setHoverWing] = useState<number | null>(null);
   const [hoverRoom, setHoverRoom] = useState<string | null>(null);
   const [goRoom, setGoRoom] = useState<{ num: string; seq: number } | null>(null); // fly to this room, then open it
@@ -70,7 +75,7 @@ export function ResortMapView({
     () =>
       s.staff
         .filter((p) => p.active !== false && p.role === "ATTENDANT" && s.bands?.[p.id])
-        .map((p) => ({ staff: p, line: liveLine(s, p.id) })),
+        .map((p) => ({ staff: p, line: liveLine(s, p.id), fromRoom: s.bands[p.id]?.lastTap?.room })),
     [s],
   );
   const staffAt = useMemo(() => {
@@ -81,7 +86,11 @@ export function ResortMapView({
   const floorOf = (num: string | undefined) => s.rooms.find((r) => r.number === num)?.floor;
   const sosWings = new Set(markers.filter((m) => m.line.kind === "sos").map((m) => floorOf(m.line.room)).filter((f): f is number => f !== undefined));
 
-  const pickWing = (n: number | null) => { setGoRoom(null); setHoverRoom(null); setWing(n); };
+  const pickWing = (n: number | null) => { if (tracking) return; setGoRoom(null); setHoverRoom(null); setWing(n); };
+  const toggleTracking = () => {
+    setWing(null); setGoRoom(null); setHoverRoom(null); setHoverWing(null);
+    setTracking((active) => !active);
+  };
   const pickRoom = (num: string) => {
     const f = floorOf(num);
     if (f === undefined) return;
@@ -90,7 +99,7 @@ export function ResortMapView({
   };
 
   return (
-    <div className="resort-map" onKeyDown={(e) => { if (e.key === "Escape" && wing !== null) { e.stopPropagation(); pickWing(null); } }}>
+    <div className="resort-map" onKeyDown={(e) => { if (e.key === "Escape") { if (tracking) { e.stopPropagation(); toggleTracking(); } else if (wing !== null) { e.stopPropagation(); pickWing(null); } } }}>
       <Card variant="inset" padding="none" tone="media" className={cn("resort-map-stage", wing !== null && "resort-map-open")}>
         <Resort3D
           wing={wing}
@@ -104,9 +113,13 @@ export function ResortMapView({
           onWing={pickWing}
           onOpen={onOpen}
           openRoom={openRoom ?? null}
+          tracking={tracking}
+          markers={markers}
+          selectedStaff={selectedStaff}
+          onSelectStaff={setSelectedStaff}
         />
         <div className="rm-wingbar" role="radiogroup" aria-label="Wings on the map">
-          <button type="button" role="radio" aria-checked={wing === null} className={cn("rm-wingbtn", wing === null && "rm-wingbtn-on")} onClick={() => pickWing(null)}>
+          <button type="button" disabled={tracking} role="radio" aria-checked={wing === null} className={cn("rm-wingbtn", wing === null && "rm-wingbtn-on")} onClick={() => pickWing(null)}>
             <span className="rm-wingbtn-name">All wings</span>
             <span className="rm-wingbtn-meta">{s.rooms.filter((r) => TODO.includes(stOf(r))).length} to do</span>
           </button>
@@ -117,6 +130,7 @@ export function ResortMapView({
               <button
                 key={w.no}
                 type="button"
+                disabled={tracking}
                 role="radio"
                 aria-checked={wing === w.no}
                 className={cn("rm-wingbtn", wing === w.no && "rm-wingbtn-on", sos && "rm-wingbtn-sos")}
@@ -134,6 +148,25 @@ export function ResortMapView({
             );
           })}
         </div>
+        <div className="rm-track-toolbar">
+          <Button variant={tracking ? "hmsPrimary" : "hmsSecondary"} aria-pressed={tracking} onClick={toggleTracking}>
+            {tracking ? <LockKeyhole aria-hidden="true" /> : <Navigation aria-hidden="true" />}
+            {tracking ? "Exit housekeeper view" : "Track housekeepers"}
+          </Button>
+          {tracking ? <span className="rm-track-note"><LockKeyhole aria-hidden="true" />Top-down · Locked · Simulated</span> : null}
+        </div>
+        {tracking ? (
+          <Card variant="inset" tone="glass" className="rm-tracking-panel" aria-label="Housekeeper status">
+            <header className="rm-drawer-head"><div><h3>Housekeepers</h3><p>Simulated wristband positions</p></div><Users aria-hidden="true" /></header>
+            <ul className="rm-tracking-list">
+              {markers.map(({ staff, line }) => {
+                const Icon = line.kind === "walking" ? Footprints : line.kind === "paused" ? Pause : line.kind === "sos" ? Sos : line.kind === "cleaning" ? Sparkles : CheckCircle2;
+                return <li key={staff.id}><Button variant="hmsGhost" className={cn("rm-tracking-person", selectedStaff === staff.id && "rm-tracking-person-on")} aria-pressed={selectedStaff === staff.id} onClick={() => setSelectedStaff(selectedStaff === staff.id ? null : staff.id)}><StaffAvatar staff={staff} /><span><strong>{staff.name}</strong><small><Icon aria-hidden="true" />{line.text}</small></span></Button></li>;
+              })}
+            </ul>
+            {!markers.length ? <p className="rm-empty">No housekeepers with an active wristband.</p> : null}
+          </Card>
+        ) : null}
         {wing !== null ? (
           <WingDrawer
             wing={wing}
@@ -157,7 +190,7 @@ export function ResortMapView({
 /* ───────────────────────── the 3D map ───────────────────────── */
 
 function Resort3D({
-  wing, goRoom, hoverWing, hoverRoom, byWing, stOf, isMatch, staffAt, onWing, onOpen, openRoom,
+  wing, goRoom, hoverWing, hoverRoom, byWing, stOf, isMatch, staffAt, onWing, onOpen, openRoom, tracking, markers, selectedStaff, onSelectStaff,
 }: {
   wing: number | null;
   goRoom: { num: string; seq: number } | null;
@@ -170,11 +203,19 @@ function Resort3D({
   onWing: (n: number | null) => void;
   onOpen: (num: string) => void;
   openRoom: string | null;
+  tracking: boolean;
+  markers: Marker[];
+  selectedStaff: string | null;
+  onSelectStaff: (id: string) => void;
 }) {
   const host = useRef<HTMLDivElement>(null);
   const stage = useRef<HTMLDivElement>(null);
   const engineRef = useRef<ResortMapEngine | null>(null);
   const roomEls = useRef(new Map<string, HTMLElement>());
+  const staffEls = useRef(new Map<string, HTMLElement>());
+  const routes = useRef(new Map<string, { key: string; since: number }>());
+  const trackingRef = useRef({ tracking, markers });
+  trackingRef.current = { tracking, markers };
   const [ready, setReady] = useState(false); // live 3D is drawing (poster faded out)
   const [failed, setFailed] = useState(false);
   const [pct, setPct] = useState(0);
@@ -234,8 +275,31 @@ function Resort3D({
   useEffect(() => { if (ready) engineRef.current?.setSelectedRoom(openRoom); }, [openRoom, ready]);
   useEffect(() => { if (ready) engineRef.current?.setHoverWing(wing === null ? hoverWing : null); }, [hoverWing, wing, ready]);
   useEffect(() => { if (ready) engineRef.current?.setHoverRoom(hoverRoom); }, [hoverRoom, ready]);
+  useEffect(() => {
+    if (ready) engineRef.current?.setTrackingMode(tracking);
+    if (!tracking) routes.current.clear();
+  }, [tracking, ready]);
 
   function place(e: ResortMapEngine) {
+    if (trackingRef.current.tracking) {
+      const now = performance.now();
+      const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      for (const { staff, line, fromRoom } of trackingRef.current.markers) {
+        const el = staffEls.current.get(staff.id);
+        const to = line.room ? mapLayout.rooms[line.room] : undefined;
+        if (!el) continue;
+        if (!to) { el.style.visibility = "hidden"; continue; }
+        const key = `${fromRoom}-${line.room}-${line.kind}`;
+        let route = routes.current.get(staff.id);
+        if (!route || route.key !== key) { route = { key, since: now }; routes.current.set(staff.id, route); }
+        const from = (fromRoom ? mapLayout.rooms[fromRoom] : undefined) ?? [to[0], to[1] + 8];
+        const point = trackingPoint(from, to, (now - route.since) / 1000, line.kind === "walking", reduced);
+        const p = e.trackingProject(point.x, point.z);
+        el.style.visibility = p ? "visible" : "hidden";
+        if (p) el.style.transform = `translate(${p[0]}px, ${p[1]}px) translate(-50%, -50%)`;
+        el.style.setProperty("--staff-heading", `${point.heading}deg`);
+      }
+    }
     const mv = e.isMoving();
     setMoving((m) => (m === mv ? m : mv));
     const items: Item[] = [];
@@ -250,11 +314,11 @@ function Resort3D({
   const shown = new Set([hoverRoom, openRoom, atRoom].filter((n): n is string => !!n));
   const labelled = wing !== null ? (byWing.get(wing) ?? []).filter((r) => shown.has(r.number)) : [];
   return (
-    <div className={cn("rm3d", ready && "rm3d-on")} ref={stage}>
+    <div className={cn("rm3d", ready && "rm3d-on")} ref={stage} data-scene-ready={ready ? "true" : undefined} data-tracking={tracking}>
       <img className="rm-poster" src={MAP_POSTER} alt="" draggable={false} decoding="async" fetchPriority="high" />
       <div className="rm3d-canvas" ref={host} />
       <div className="rm3d-labels">
-        {ready && labelled.map((r) => {
+        {ready && !tracking && labelled.map((r) => {
           const st = stOf(r), meta = statusMeta[st], Icon = meta.icon;
           const who = staffAt.get(r.number);
           return (
@@ -273,19 +337,22 @@ function Resort3D({
           );
         })}
       </div>
+      {tracking && ready ? <div className="rm-staff-markers">
+        {markers.filter((m) => m.line.room).map(({ staff, line }) => <Button key={staff.id} variant="hmsGhost" className={cn("rm-staff-marker", selectedStaff === staff.id && "rm-staff-marker-on", line.kind === "sos" && "rm-staff-marker-sos")} aria-label={`${staff.name}, ${line.text}, simulated position`} aria-pressed={selectedStaff === staff.id} ref={(el) => { if (el) staffEls.current.set(staff.id, el); else staffEls.current.delete(staff.id); }} onClick={() => onSelectStaff(staff.id)}><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M20 4 34 34 20 27 6 34Z" /></svg><span>{staff.name.split(" ")[0]}</span></Button>)}
+      </div> : null}
 
       {!ready ? (
         <p className="rm-loading" role="status">
           {failed ? "3D could not open on this device. The wing list still shows every room."
             : <><Progress className="rm-spin" aria-hidden="true" /> Loading 3D{pct > 0 && pct < 1 ? ` · ${Math.round(pct * 100)}%` : ""}</>}
         </p>
-      ) : (
+      ) : !tracking ? (
         <p className={cn("rm-hint", moving && "rm-hint-quiet")}>
           <TouchApp aria-hidden="true" />
           {wing === null ? "Pick a wing above or on the model · drag to turn" : "Pick a room in the list or on the model · drag to turn · Esc for all wings"}
         </p>
-      )}
-      {ready ? (
+      ) : null}
+      {ready && !tracking ? (
         <div className="rm-zoom" role="group" aria-label="Zoom">
           <Button variant="hmsSecondary" size="hmsIcon" aria-label="Zoom in" onClick={() => engineRef.current?.zoomBy(0.7)}><Plus aria-hidden="true" /></Button>
           <Button variant="hmsSecondary" size="hmsIcon" aria-label="Zoom out" onClick={() => engineRef.current?.zoomBy(1 / 0.7)}><Minus aria-hidden="true" /></Button>
